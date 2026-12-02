@@ -2,19 +2,20 @@
 
 Tài liệu này được thiết kế để bạn học Rust trực tiếp thông qua ngữ cảnh thực tế của AutoFlow, không phải giáo trình lý thuyết chung chung.
 
-> **Trạng thái hiện tại**: Toàn bộ source code chưa được triển khai (đang ở Giai đoạn 0). Vì vậy, tất cả các mục dưới đây hiện ở trạng thái **`[DỰ KIẾN]`**. Sau mỗi Milestone triển khai, AI sẽ cập nhật trạng thái sang **`[ĐÃ TRIỂN KHAI]`** và gắn liên kết tới file code thực tế.
+> **Trạng thái hiện tại**: Đã hoàn thành **Milestone 01**. Các khái niệm nền tảng của Workspace, Domain Models, Error Handling, Borrowing, Serde và Module/Crate đã chuyển sang **`[ĐÃ TRIỂN KHAI]`** kèm liên kết tới code thực tế; các khái niệm về Trait Objects, Smart Pointers và Tokio Async đang ở trạng thái **`[DỰ KIẾN]`** cho Milestone 02–06.
 
 ---
 
 ## Tổng quan trạng thái áp dụng
 
-| Khái niệm | Trạng thái | Milestone dự kiến xuất hiện |
+| Khái niệm | Trạng thái | Milestone áp dụng |
 | :--- | :--- | :--- |
-| Cargo Workspace, Module & Crate | `[DỰ KIẾN]` | Milestone 01 |
-| Struct, Enum & Pattern Matching | `[DỰ KIẾN]` | Milestone 01 |
-| Ownership, Borrowing & Lifetime | `[DỰ KIẾN]` | Milestone 01–03 |
-| Error Handling (`Result`, `Option`, `thiserror`, `anyhow`) | `[DỰ KIẾN]` | Milestone 01, 04 |
-| Serialization với Serde | `[DỰ KIẾN]` | Milestone 01, 02, 04 |
+| Cargo Workspace, Module & Crate | `[ĐÃ TRIỂN KHAI]` | Milestone 01 |
+| Struct, Enum & Pattern Matching | `[ĐÃ TRIỂN KHAI]` | Milestone 01 |
+| Borrowing & Lifetime elision | `[ĐÃ TRIỂN KHAI]` | Milestone 01 (tiếp tục ở M2–M3) |
+| Error Handling (`Result`, `Option`, `thiserror`) | `[ĐÃ TRIỂN KHAI]` (`anyhow` dự kiến ở M4) | Milestone 01, 04 |
+| Serialization với Serde | `[ĐÃ TRIỂN KHAI]` | Milestone 01 (tiếp tục ở M2, M4) |
+| Ownership (cho Async/Spawn) | `[DỰ KIẾN]` | Milestone 02–03 |
 | Traits, Generics & Trait Objects (`dyn`) | `[DỰ KIẾN]` | Milestone 02, 03 |
 | Smart Pointers (`Box`, `Arc`, `Mutex`, `RwLock`) | `[DỰ KIẾN]` | Milestone 02, 03, 04 |
 | Async/Await, Tokio Runtime, Concurrency & Channels | `[DỰ KIẾN]` | Milestone 02, 03, 04, 06 |
@@ -38,7 +39,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
 
 ---
 
-## 2. Borrowing (Mượn tham chiếu) `[DỰ KIẾN]`
+## 2. Borrowing (Mượn tham chiếu) `[ĐÃ TRIỂN KHAI - M1]`
 
 - **Khái niệm**: Cho phép hàm đọc (`&T` - shared reference) hoặc sửa (`&mut T` - mutable reference) dữ liệu mà không lấy mất quyền sở hữu. Tại một thời điểm, hoặc có nhiều `&T`, hoặc chỉ có đúng một `&mut T`.
 - **Vấn đề giải quyết**: Tránh clone dữ liệu tốn kém khi chỉ cần đọc/kiểm tra, đồng thời ngăn chặn *data race* ngay lúc biên dịch.
@@ -49,7 +50,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
       workflow.nodes.len() // Chỉ mượn đọc, không sở hữu Workflow
   }
   ```
-- **Dự kiến xuất hiện ở đâu trong AutoFlow**: `WorkflowValidator::validate`, `NodeExecutor::validate_config`, các hàm dựng đồ thị kề từ `&[WorkflowEdge]`.
+- **Vị trí thực tế trong AutoFlow (M1)**: `validate_workflow_structure(workflow: &Workflow)` và các helper `collect_unique_nodes`, `collect_valid_edges`, `check_trigger_and_dag` trong [validation.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/validation.rs); `NodeExecution::from_workflow_node` trong [execution.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/model/execution.rs). (Dự kiến mở rộng thêm ở `NodeExecutor::validate_config` tại M2.)
 - **Những điểm cần chú ý**: Không giữ một `&mut` tham chiếu tới `HashMap` trong lúc đang duyệt một `&` tham chiếu khác của chính `HashMap` đó (ví dụ khi cập nhật bảng trạng thái node trong `ExecutionEngine`).
 
 ---
@@ -71,7 +72,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
 
 ---
 
-## 4. Struct và Enum `[DỰ KIẾN]`
+## 4. Struct và Enum `[ĐÃ TRIỂN KHAI - M1]`
 
 - **Khái niệm**: `struct` nhóm các trường dữ liệu liên quan; `enum` biểu diễn một giá trị có thể thuộc một trong nhiều biến thể (*algebraic data types*), có thể mang dữ liệu kèm theo.
 - **Vấn đề giải quyết**: Mô hình hóa chính xác domain để các trạng thái bất hợp lệ không thể biểu diễn được (*make invalid states unrepresentable*).
@@ -88,12 +89,12 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
       Cancelled,
   }
   ```
-- **Dự kiến xuất hiện ở đâu trong AutoFlow**: `autoflow-core/src/model/` (`Workflow`, `Execution`, `NodeExecution`, `ExecutionEvent`).
+- **Vị trí thực tế trong AutoFlow (M1)**: `Workflow`, `WorkflowNode`, `WorkflowEdge` tại [workflow.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/model/workflow.rs); `ExecutionStatus`, `NodeExecutionStatus`, `Execution`, `NodeExecution` tại [execution.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/model/execution.rs); `ExecutionEventType`, `ExecutionEvent` tại [event.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/model/event.rs); `ValidationErrorCode`, `ValidationIssue` tại [error.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/error.rs).
 - **Những điểm cần chú ý**: Dùng `enum` cho tập giá trị đóng (status, operator của `condition`, loại event) thay vì `String` thô để trình biên dịch ép kiểm tra đủ mọi nhánh.
 
 ---
 
-## 5. Pattern Matching (`match`, `if let`, `let ... else`) `[DỰ KIẾN]`
+## 5. Pattern Matching (`match`, `if let`, `let ... else`) `[ĐÃ TRIỂN KHAI - M1]`
 
 - **Khái niệm**: Cơ chế rẽ nhánh và giải cấu trúc (*destructuring*) dựa trên hình dạng của `enum`, `Option`, `Result`, hoặc tuple, với tính chất **exhaustive** (bắt buộc xử lý hết mọi trường hợp).
 - **Vấn đề giải quyết**: Tránh quên xử lý một trạng thái enum hoặc giá trị `None`/`Err`.
@@ -104,7 +105,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
       return Err(EngineError::UnknownNodeType(node.node_type.clone()));
   };
   ```
-- **Dự kiến xuất hiện ở đâu trong AutoFlow**: `ExecutionEngine` xử lý kết quả node và event loop; `ConditionNode` xử lý `Operator`; `autoflow-server` ánh xạ `DomainError` sang HTTP Status Code.
+- **Vị trí thực tế trong AutoFlow (M1)**: `match` và `matches!` trong [execution.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/model/execution.rs) (`is_terminal`, `as_str`, `FromStr`), [event.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/model/event.rs), slice pattern `[single]` / `[first, rest @ ..]` trong [error.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/error.rs), và `while let Some(node_id) = queue.pop_front()` trong [validation.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/validation.rs). (Sẽ tiếp tục mở rộng trong `ExecutionEngine` tại M3 và `autoflow-server` tại M4.)
 - **Những điểm cần chú ý**: `let ... else` giúp giảm lồng ghép `match`/`if` rất hiệu quả (early return).
 
 ---
@@ -180,7 +181,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
 
 ---
 
-## 10. Error Handling (`Result`, `Option`, `thiserror`, `anyhow`) `[DỰ KIẾN]`
+## 10. Error Handling (`Result`, `Option`, `thiserror`, `anyhow`) `[ĐÃ TRIỂN KHAI - M1: thiserror/Result/Option]`
 
 - **Khái niệm**:
   - `Option<T>`: Có giá trị (`Some`) hoặc không có (`None`).
@@ -201,7 +202,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
       ExecutionFailed(String),
   }
   ```
-- **Dự kiến xuất hiện ở đâu trong AutoFlow**: `autoflow-core/src/error.rs`, `autoflow-server/src/error.rs` (chuyển `ApiError` thành HTTP status code via `IntoResponse`).
+- **Vị trí thực tế trong AutoFlow (M1)**: `ValidationError`, `DomainError` (`thiserror`), `Result<(), ValidationError>` và `Option<String>` trong [error.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/error.rs) và [validation.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/validation.rs). (`anyhow` và `ApiError` sẽ được triển khai tại `autoflow-server` ở M4.)
 - **Những điểm cần chú ý**: Phân biệt rạch ròi `NodeError::Cancelled` với các lỗi thực thi khác để Engine không ghi nhầm node bị hủy thành `Failed`.
 
 ---
@@ -279,7 +280,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
 
 ---
 
-## 15. Serialization với Serde `[DỰ KIẾN]`
+## 15. Serialization với Serde `[ĐÃ TRIỂN KHAI - M1]`
 
 - **Khái niệm**: Framework chuyển đổi tự động giữa Rust structs/enums và các định dạng dữ liệu như JSON (`serde_json`) thông qua derive macros `#[derive(Serialize, Deserialize)]`.
 - **Vấn đề giải quyết**: Loại bỏ boilerplate parse/stringify JSON thủ công và kiểm tra kiểu dữ liệu ngay khi deserialize.
@@ -292,12 +293,12 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
   }
   let cfg: DelayConfig = serde_json::from_value(ctx.config)?;
   ```
-- **Dự kiến xuất hiện ở đâu trong AutoFlow**: Toàn bộ 4 crates.
+- **Vị trí thực tế trong AutoFlow (M1)**: Toàn bộ Domain Models và Error codes trong [workflow.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/model/workflow.rs), [execution.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/model/execution.rs), [event.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/model/event.rs), [error.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/error.rs). (Sẽ dùng thêm cho Node configs ở M2 và API DTOs / SQLite JSON ở M4.)
 - **Những điểm cần chú ý**: Dùng `#[serde(rename_all = "snake_case")]` cho enum và `#[serde(default)]` cho các trường tùy chọn để JSON API gọn và ít lỗi thiếu field.
 
 ---
 
-## 16. Module và Crate `[DỰ KIẾN]`
+## 16. Module và Crate `[ĐÃ TRIỂN KHAI - M1]`
 
 - **Khái niệm**:
   - **Module (`mod`)**: Đơn vị tổ chức code và kiểm soát tầm nhìn (*visibility*: `pub`, `pub(crate)`, private) bên trong một crate.
@@ -313,12 +314,12 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
   pub mod node;
   pub mod validation;
   ```
-- **Dự kiến xuất hiện ở đâu trong AutoFlow**: Cấu trúc `src/` của cả 4 crates.
+- **Vị trí thực tế trong AutoFlow (M1)**: Phân tách `error`, `model` (`workflow`, `execution`, `event`) và `validation` trong [crates/autoflow-core/src/lib.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/lib.rs) và [model/mod.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/model/mod.rs); cùng skeleton của 3 crates còn lại.
 - **Những điểm cần chú ý**: Chỉ `pub` những gì tầng ngoài thực sự cần dùng; các helper nội bộ giữ private hoặc `pub(crate)`.
 
 ---
 
-## 17. Cargo Workspace `[DỰ KIẾN]`
+## 17. Cargo Workspace `[ĐÃ TRIỂN KHAI - M1]`
 
 - **Khái niệm**: Tập hợp nhiều crate liên quan nằm chung trong một repository, dùng chung `Cargo.lock`, chung thư mục `target/` và chia sẻ phiên bản dependencies qua `[workspace.dependencies]`.
 - **Vấn đề giải quyết**: Quản lý kiến trúc Modular Monolith rõ ràng: trình biên dịch trực tiếp ngăn chặn phụ thuộc vòng giữa `autoflow-core`, `autoflow-nodes`, `autoflow-storage` và `autoflow-server`.
@@ -334,5 +335,5 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
       "crates/autoflow-server",
   ]
   ```
-- **Dự kiến xuất hiện ở đâu trong AutoFlow**: Root `Cargo.toml` khởi tạo ngay tại Milestone 01.
+- **Vị trí thực tế trong AutoFlow (M1)**: Root [Cargo.toml](file:///home/llong2195/Desktop/dev/auto-flow/Cargo.toml) quản lý 4 members (`autoflow-core`, `autoflow-nodes`, `autoflow-storage`, `autoflow-server`) và `[workspace.dependencies]`.
 - **Những điểm cần chú ý**: Dùng `[workspace.dependencies]` để đồng bộ phiên bản `tokio`, `serde`, `thiserror`, `uuid`, `chrono` giữa các crates, tránh xung đột version.

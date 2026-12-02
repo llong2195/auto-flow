@@ -4,7 +4,7 @@
 
 Dự án được xây dựng với mục tiêu kép: tạo ra một sản phẩm thực tế chạy trên một tiến trình duy nhất (**Modular Monolith**) bằng **Rust** (Backend) + **React** (Frontend), đồng thời đóng vai trò một codebase mẫu rõ ràng, chuẩn Rust idiomatic để người dùng đọc, phân tích và học Rust từ thực tế.
 
-> **Trạng thái hiện tại**: Dự án đang ở giai đoạn **Khởi tạo tài liệu & Thiết kế kiến trúc (Documentation & Architecture Design)**. Source code chưa được triển khai. Xem chi tiết tiến độ thực tế tại [PROJECT-STATUS.md](file:///home/llong2195/Desktop/dev/auto-flow/PROJECT-STATUS.md).
+> **Trạng thái hiện tại**: Đã hoàn thành **Milestone 01** (Cargo Workspace + Domain Models & DAG Validation trong `autoflow-core`). Các phần Node Runtime, Execution Engine, REST API, SQLite và Frontend vẫn đang chờ triển khai ở các Milestone tiếp theo. Xem chi tiết tiến độ thực tế tại [PROJECT-STATUS.md](file:///home/llong2195/Desktop/dev/auto-flow/PROJECT-STATUS.md).
 
 ---
 

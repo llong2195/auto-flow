@@ -1,0 +1,10 @@
+[package]
+name = "autoflow-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+autoflow-core = { workspace = true }
+autoflow-nodes = { workspace = true }
+autoflow-storage = { workspace = true }

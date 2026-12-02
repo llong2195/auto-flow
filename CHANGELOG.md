@@ -9,6 +9,12 @@ Tất cả các thay đổi quan trọng của dự án **AutoFlow** sẽ đư�
 ## [Unreleased]
 
 ### Added
+- **Milestone 01 — Rust Workspace & Domain Models**:
+  - Khởi tạo `.gitignore` và Cargo Workspace (`Cargo.toml`) gồm 4 crates: `autoflow-core`, `autoflow-nodes`, `autoflow-storage`, `autoflow-server`.
+  - Triển khai tầng lỗi domain và validation (`DomainError`, `ValidationError`, `ValidationErrorCode`, `ValidationIssue`) trong [error.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/error.rs).
+  - Triển khai Domain Models (`Workflow`, `WorkflowNode`, `WorkflowEdge`, `Execution`, `NodeExecution`, `ExecutionStatus`, `NodeExecutionStatus`, `ExecutionEvent`, `ExecutionEventType`) trong `crates/autoflow-core/src/model/`.
+  - Triển khai kiểm tra cấu trúc DAG `validate_workflow_structure` bằng thuật toán Kahn trong [validation.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/validation.rs).
+  - Bổ sung 12 unit tests kiểm thử JSON roundtrip và các kịch bản DAG hợp lệ/bất hợp lệ.
 - Khởi tạo bộ tài liệu nền tảng và quy chuẩn phát triển cho AutoFlow:
   - Quy tắc làm việc cho AI tại [AGENTS.md](file:///home/llong2195/Desktop/dev/auto-flow/AGENTS.md).
   - Tài liệu tổng quan [README.md](file:///home/llong2195/Desktop/dev/auto-flow/README.md) và theo dõi trạng thái [PROJECT-STATUS.md](file:///home/llong2195/Desktop/dev/auto-flow/PROJECT-STATUS.md).
@@ -16,5 +22,3 @@ Tất cả các thay đổi quan trọng của dự án **AutoFlow** sẽ đư�
   - Bộ tài liệu học Rust theo codebase thực tế trong `docs/learning/` (`RUST-CONCEPTS.md`, `CODE-WALKTHROUGH.md`, `GLOSSARY.md`).
   - Bộ 5 Architecture Decision Records trong `docs/decisions/` (`ADR-001` đến `ADR-005`).
   - Lộ trình 6 Milestones triển khai trong `docs/plans/` (`ROADMAP.md` và `MILESTONE-01.md` đến `MILESTONE-06.md`).
-
-*(Chưa có phiên bản phát hành hoặc source code nào được triển khai ở giai đoạn này.)*

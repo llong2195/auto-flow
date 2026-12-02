@@ -2,7 +2,7 @@
 
 Tài liệu này là bản đồ dẫn đường dành cho bạn để đọc, hiểu và học Rust từ source code thực tế của AutoFlow.
 
-> **Trạng thái hiện tại**: Source code chưa được triển khai (đang ở Giai đoạn 0). Dưới đây là **khung kế hoạch đọc code** cho 6 Milestone. Sau khi AI hoàn thành và kiểm thử xong từng Milestone, mục tương ứng sẽ được cập nhật chi tiết với đường dẫn file thật, giải thích từng `struct`/`trait`/`fn`, luồng chạy, Ownership và Async thực tế.
+> **Trạng thái hiện tại**: Đã hoàn thành **Milestone 01** (`autoflow-core` và Cargo Workspace 4 crates). Các Milestone 02–06 vẫn ở trạng thái khung kế hoạch. Sau mỗi Milestone tiếp theo, AI sẽ tiếp tục cập nhật hướng dẫn đọc code chi tiết vào tài liệu này.
 
 ---
 
@@ -14,20 +14,38 @@ Tài liệu này là bản đồ dẫn đường dành cho bạn để đọc, h
 
 ---
 
-## Milestone 01: Rust Workspace và Domain Models `[CHƯA TRIỂN KHAI]`
+## Milestone 01: Rust Workspace và Domain Models `[ĐÃ TRIỂN KHAI]`
 
-- **Mục tiêu đọc hiểu**: Hiểu cách tổ chức Cargo Workspace 4 crates và cách mô hình hóa DAG Workflow + Execution bằng `struct`, `enum`, `thiserror` và thuật toán kiểm tra đồ thị.
-- **Danh sách file dự kiến**:
-  1. `Cargo.toml` (workspace config & shared dependencies)
-  2. `crates/autoflow-core/Cargo.toml` và `src/lib.rs`
-  3. `crates/autoflow-core/src/error.rs`
-  4. `crates/autoflow-core/src/model/` (`workflow.rs`, `execution.rs`, `event.rs`)
-  5. `crates/autoflow-core/src/validation.rs` (Kahn's cycle detection & graph rules)
-  6. Unit tests trong `autoflow-core`
-- **Các điểm trọng tâm sẽ được AI giải thích sau M1**:
-  - Vì sao dùng `enum` cho `ExecutionStatus` / `NodeExecutionStatus`.
-  - Cách `Borrowing` (`&Workflow`) giúp `WorkflowValidator` kiểm tra đồ thị mà không copy dữ liệu.
-  - Cách viết unit tests idiomatic trong Rust (`#[cfg(test)] mod tests`).
+- **Mục tiêu đọc hiểu**: Hiểu cách tổ chức Cargo Workspace 4 crates (tách dependency một chiều) và cách mô hình hóa DAG Workflow, Execution State, Error và Kahn's Validation trong `autoflow-core`.
+
+### Thứ tự đọc file khuyến nghị
+1. [Cargo.toml](file:///home/llong2195/Desktop/dev/auto-flow/Cargo.toml) — Cấu hình Cargo Workspace (`edition = "2024"`, `[workspace.dependencies]`).
+2. [crates/autoflow-core/Cargo.toml](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/Cargo.toml) và [lib.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/lib.rs) — Ranh giới crate lõi (`#![deny(unsafe_code)]`, hoàn toàn không phụ thuộc Axum/SQLx/Reqwest).
+3. [crates/autoflow-core/src/error.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/error.rs) — `ValidationErrorCode`, `ValidationIssue`, `ValidationError`, `DomainError` với `thiserror`.
+4. [crates/autoflow-core/src/model/workflow.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/model/workflow.rs) — `Workflow`, `WorkflowNode`, `WorkflowEdge` và các serde defaults.
+5. [crates/autoflow-core/src/model/execution.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/model/execution.rs) — `ExecutionStatus`, `NodeExecutionStatus` (và helper `is_terminal`, `FromStr`, `Display`), `Execution`, `NodeExecution`.
+6. [crates/autoflow-core/src/model/event.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/model/event.rs) — `ExecutionEventType` và `ExecutionEvent` (`event_seq`).
+7. [crates/autoflow-core/src/model/mod.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/model/mod.rs) — Re-exports và unit tests JSON roundtrip.
+8. [crates/autoflow-core/src/validation.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/validation.rs) — `validate_workflow_structure(&Workflow)` + 9 unit tests cho DAG hợp lệ và các ca lỗi.
+9. Skeleton wiring tại [autoflow-nodes/src/lib.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/lib.rs), [autoflow-storage/src/lib.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-storage/src/lib.rs), [autoflow-server/src/main.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/main.rs).
+
+### Giải thích chi tiết cho người đọc code
+- **Trách nhiệm từng module**:
+  - `model/*`: Biểu diễn thuần túy dữ liệu miền nghiệp vụ (`Workflow`, `Execution`, `ExecutionEvent`), không chứa I/O hay logic runtime.
+  - `error.rs`: Chuẩn hóa lỗi ở tầng thư viện bằng `thiserror` (`ValidationError` gom nhiều `ValidationIssue` cùng lúc thay vì dừng ở lỗi đầu tiên).
+  - `validation.rs`: Kiểm tra đồ thị có phải DAG hợp lệ với điểm bắt đầu `manual_trigger` hay không.
+- **Luồng thực thi của `validate_workflow_structure(workflow: &Workflow)`**:
+  1. Kiểm tra rỗng (`workflow.nodes.is_empty()`) $\rightarrow$ trả về ngay `EmptyWorkflow`.
+  2. `collect_unique_nodes` duyệt `&workflow.nodes`, tạo `HashMap<&str, &WorkflowNode>` (phát hiện ID rỗng và ID trùng).
+  3. `collect_valid_edges` kiểm tra ID cạnh, kiểm tra node đầu/cuối tồn tại, phát hiện `SelfLoop`.
+  4. `check_trigger_and_dag` tính `in_degree` và danh sách kề (`adjacency`), kiểm tra có ít nhất 1 `manual_trigger` có `in_degree == 0` và không có `OrphanRootNode`, rồi chạy vòng lặp **Kahn's algorithm** với `VecDeque`: nếu số đỉnh duyệt được `< node_map.len()`, thu thập các đỉnh còn `in_degree > 0` và báo `CycleDetected`.
+- **Ownership & Borrowing trong M1**:
+  - Hàm `validate_workflow_structure(workflow: &Workflow)` chỉ **mượn đọc** (`&Workflow`). Tất cả `HashMap<&'a str, &'a WorkflowNode>` và `Vec<&'a WorkflowEdge>` bên trong các helper đều mượn trực tiếp string slices từ `workflow`, **không cấp phát hay clone `String` nào** trong suốt quá trình kiểm tra đồ thị!
+  - Các constructor như `Workflow::new` và `ValidationIssue::new` nhận `impl Into<String>` để caller truyền `&str` hay `String` đều gọn.
+- **Quyết định thiết kế đã áp dụng**:
+  - Tách `validate_workflow_structure` (M1) khỏi kiểm tra `NodeResolver` (M2) giúp giữ `autoflow-core` ở M1 tối giản nhất có thể.
+  - Dùng `#[serde(rename_all = "snake_case")]` cho các status/event enums và `#[serde(rename_all = "SCREAMING_SNAKE_CASE")]` cho `ValidationErrorCode` để khớp 100% hợp đồng JSON tại `API-SPEC.md`.
+  - Lưu `node_type` và `node_label` dạng snapshot trên `NodeExecution` để lịch sử chạy không bị mất thông tin nếu workflow bị chỉnh sửa sau đó.
 
 ---
 
