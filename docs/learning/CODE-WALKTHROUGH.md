@@ -2,7 +2,7 @@
 
 Tài liệu này là bản đồ dẫn đường dành cho bạn để đọc, hiểu và học Rust từ source code thực tế của AutoFlow.
 
-> **Trạng thái hiện tại**: Đã hoàn thành **Milestones 01–03** (`autoflow-core` đầy đủ cả Models, Validation, Node Contracts, `ExecutionEngine`; và `autoflow-nodes`). Các Milestone 04–06 vẫn ở trạng thái khung kế hoạch. Sau mỗi Milestone tiếp theo, AI sẽ tiếp tục cập nhật hướng dẫn đọc code chi tiết vào tài liệu này.
+> **Trạng thái hiện tại**: Đã hoàn thành **Milestones 01–04** (toàn bộ Backend Rust: `autoflow-core`, `autoflow-nodes`, `autoflow-storage`, `autoflow-server` REST API). Milestones 05–06 (React Frontend & SSE Realtime) vẫn ở trạng thái khung kế hoạch.
 
 ---
 
@@ -107,18 +107,30 @@ Tài liệu này là bản đồ dẫn đường dành cho bạn để đọc, h
 
 ---
 
-## Milestone 04: REST API và SQLite Persistence `[CHƯA TRIỂN KHAI]`
+## Milestone 04: REST API và SQLite Persistence `[ĐÃ TRIỂN KHAI]`
 
-- **Mục tiêu đọc hiểu**: Hiểu cách dùng SQLx làm việc với SQLite transaction, cách cấu trúc Axum Router, `AppState`, và kết nối các crates tại Composition Root.
-- **Danh sách file dự kiến**:
-  1. `crates/autoflow-storage/migrations/0001_initial_schema.sql`
-  2. `crates/autoflow-storage/src/` (`lib.rs`, `workflow_repo.rs`, `execution_repo.rs`)
-  3. `crates/autoflow-server/src/` (`main.rs`, `state.rs`, `error.rs`, `runner.rs`, `routes/`)
-  4. Integration tests API & SQLite (`:memory:` hoặc temp DB)
-- **Các điểm trọng tâm sẽ được AI giải thích sau M4**:
-  - `AppState` với `Arc`, `Mutex`/`RwLock` an toàn trong async context.
-  - Chuyển đổi từ `DomainError` / `sqlx::Error` sang HTTP response qua `IntoResponse`.
-  - Vòng đời background task chạy Execution và lưu event vào SQLite.
+- **Mục tiêu đọc hiểu**: Hiểu cách SQLx giao tiếp an toàn với SQLite qua Transaction, cách `autoflow-server` đóng vai trò Composition Root kết nối 3 crates kia, cách xử lý lỗi thống nhất qua `IntoResponse` và cách chạy nền bằng `tokio::spawn`.
+
+### Thứ tự đọc file khuyến nghị
+1. [crates/autoflow-storage/migrations/0001_initial_schema.sql](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-storage/migrations/0001_initial_schema.sql) — 6 bảng SQLite với `ON DELETE CASCADE` và indexes.
+2. [crates/autoflow-storage/src/error.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-storage/src/error.rs) và [lib.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-storage/src/lib.rs) — `SqliteStorage::connect` cấu hình `foreign_keys(true)`, WAL mode, và embedded `sqlx::migrate!()`.
+3. [crates/autoflow-storage/src/workflow_repo.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-storage/src/workflow_repo.rs) — `WorkflowRepository` CRUD trong transaction và chặn xóa workflow đang có execution chạy.
+4. [crates/autoflow-storage/src/execution_repo.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-storage/src/execution_repo.rs) — `ExecutionRepository::apply_event` chiếu các `ExecutionEvent` vào `executions`/`node_executions` và `cleanup_stale_executions`.
+5. [crates/autoflow-server/src/state.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/state.rs) & [error.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/error.rs) — `AppState` (`Mutex` cho `active_executions` & `event_channels`) và `ApiError` implement `IntoResponse`.
+6. [crates/autoflow-server/src/runner.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/runner.rs) — `spawn_execution` tách 2 background tasks: Engine Task và Event Consumer Task.
+7. `crates/autoflow-server/src/routes/`: [mod.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/routes/mod.rs), [health.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/routes/health.rs), [nodes.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/routes/nodes.rs), [workflows.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/routes/workflows.rs), [executions.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/routes/executions.rs).
+8. [crates/autoflow-server/src/main.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/main.rs) — Composition Root, startup cleanup, graceful shutdown.
+9. Integration tests: [storage_tests.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-storage/tests/storage_tests.rs) và [api_tests.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/tests/api_tests.rs).
+
+### Giải thích chi tiết cho người đọc code
+- **SQLite an toàn trong môi trường Async (`autoflow-storage`)**:
+  - `SqliteStorage::connect` bật `foreign_keys(true)` (mặc định SQLite tắt!) và `SqliteJournalMode::Wal` + `busy_timeout(5s)` để đọc/ghi song song mượt mà hơn. Với `:memory:`, `max_connections = 1` vì mỗi connection in-memory trong SQLite là một DB riêng biệt.
+  - Mọi cập nhật nhiều bảng (`create`, `update`, `create_pending`, `apply_event`) đều gói trong `sqlx::Transaction`, tự rollback nếu gặp lỗi khóa ngoại hoặc JSON.
+- **`std::sync::Mutex` trong Async Code (`AppState`)**:
+  - `active_executions` và `event_channels` dùng `std::sync::Mutex` bọc trong helper ngắn (`insert_active`, `remove_active`, `cancel_token`). Vì guard được nhả ngay sau thao tác `HashMap` đồng bộ và **không bao giờ giữ qua `.await`**, dùng `std::sync::Mutex` nhanh và gọn hơn `tokio::sync::Mutex`.
+- **Tại sao `POST /execute` trả `202 Accepted` ngay lập tức**:
+  - Handler chỉ ghi bản ghi `pending` xuống SQLite, đăng ký `CancellationToken` vào `AppState`, rồi dùng `tokio::spawn` tách Engine Task và Event Consumer Task chạy nền. Nhờ đó HTTP request không bị timeout dù Workflow có `delay` dài hay nhiều `http_request` nối tiếp.
+  - Event Consumer Task đọc từng event theo thứ tự `event_seq` từ `mpsc::Receiver`, ghi xuống SQLite tuần tự (tránh tranh chấp ghi DB giữa các node song song) rồi đẩy tiếp vào `broadcast_tx` (sẵn sàng cho SSE ở Milestone 06).
 
 ---
 

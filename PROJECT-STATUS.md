@@ -7,8 +7,8 @@
 ## 1. Tổng quan trạng thái
 
 - **Giai đoạn hiện tại**: Đang triển khai MVP theo từng Milestone.
-- **Milestone triển khai hiện tại**: Đã hoàn thành **Milestone 03** (chuẩn bị bước vào Milestone 04).
-- **Trạng thái tổng thể**: `IN_PROGRESS` (đã hoàn thành Giai đoạn 0 và Milestones 01–03; còn lại Milestones 04–06).
+- **Milestone triển khai hiện tại**: Đã hoàn thành **Milestone 04** (chuẩn bị bước vào Milestone 05).
+- **Trạng thái tổng thể**: `IN_PROGRESS` (đã hoàn thành Giai đoạn 0 và Milestones 01–04; còn lại Milestones 05–06).
 
 ### Quy ước trạng thái
 - `NOT_STARTED`: Chưa bắt đầu thực hiện.
@@ -26,7 +26,7 @@
 | **Milestone 01** | Rust Workspace và Domain Models | `COMPLETED` | Đã khởi tạo Cargo Workspace 4 crates, Domain Models, Errors, DAG Validation (`autoflow-core`) với 12/12 unit tests pass. |
 | **Milestone 02** | Node Runtime và Registry | `COMPLETED` | Đã triển khai `NodeExecutor`/`NodeResolver` trong `autoflow-core`, `validate_workflow_with_resolver`, `NodeRegistry`, template `{{...}}` và 5 MVP Nodes (`autoflow-nodes`) với 33 tests toàn workspace pass. |
 | **Milestone 03** | DAG Execution Engine | `COMPLETED` | Đã triển khai `ExecutionEngine` (`JoinSet`, rẽ nhánh + `Skipped` cascade, Fail-Fast, `CancellationToken`, `mpsc` events) với 6 integration tests (`engine_tests.rs`) và 39/39 tests toàn workspace pass. |
-| **Milestone 04** | REST API và SQLite Persistence | `NOT_STARTED` | Phụ thuộc Milestone 01, 02, 03. |
+| **Milestone 04** | REST API và SQLite Persistence | `COMPLETED` | Đã triển khai SQLite schema/repositories (`autoflow-storage`), `AppState`, runner & REST API (`autoflow-server`) với 47/47 tests toàn workspace pass + smoke test thực tế qua `curl` & restart. |
 | **Milestone 05** | React Workflow Editor | `NOT_STARTED` | Phụ thuộc Milestone 04 (khung API). |
 | **Milestone 06** | Realtime Integration và Finalization | `NOT_STARTED` | Phụ thuộc Milestone 03, 04, 05. |
 
@@ -41,13 +41,14 @@
 - **Milestone 01**: Khởi tạo Cargo Workspace 4 crates (`autoflow-core`, `autoflow-nodes`, `autoflow-storage`, `autoflow-server`), `.gitignore`, Domain Models (`Workflow`, `WorkflowNode`, `WorkflowEdge`, `Execution`, `NodeExecution`, `ExecutionEvent`), Errors (`thiserror`) và DAG Validator (`validate_workflow_structure` với Kahn's algorithm) cùng 12 unit tests pass.
 - **Milestone 02**: Triển khai Node Contracts (`NodeExecutor`, `NodeResolver`, `NodeMetadata`, `NodeInput`, `NodeOutput`, `NodeContext`, `NodeError`) và `validate_workflow_with_resolver` trong `autoflow-core`; triển khai `NodeRegistry`, template interpolation `{{...}}` và 5 MVP Nodes (`manual_trigger`, `http_request`, `condition`, `delay`, `log`) trong `autoflow-nodes` (tổng 33 tests pass toàn workspace).
 - **Milestone 03**: Triển khai `ExecutionEngine` & `ExecutionSummary` trong `autoflow-core::engine` (chạy song song các nhánh sẵn sàng qua `JoinSet`, rẽ nhánh `condition` + lan truyền `Skipped`, Fail-Fast bằng `child_token()`, `CancellationToken`, phát `ExecutionEvent` có `event_seq` tăng dần qua `mpsc`) cùng 6 integration tests (`engine_tests.rs`, tổng 39 tests pass toàn workspace).
+- **Milestone 04**: Triển khai `autoflow-storage` (SQLite migration `0001_initial_schema.sql`, `SqliteStorage` với WAL + `foreign_keys(true)`, `WorkflowRepository`, `ExecutionRepository` kèm `cleanup_stale_executions`) và `autoflow-server` (`AppState`, `ApiError`, background `runner`, Axum REST API cho toàn bộ endpoints trừ SSE) với 8 integration tests mới (`storage_tests.rs` + `api_tests.rs`, tổng 47 tests pass toàn workspace).
 
 ### Đang thực hiện
-- Chưa có (đang chờ yêu cầu triển khai Milestone 04).
+- Chưa có (đang chờ yêu cầu triển khai Milestone 05).
 
 ### Công việc tiếp theo
-1. Triển khai **Milestone 04**: Tầng lưu trữ SQLite (`autoflow-storage` qua `sqlx`) và REST API + Background Runner (`autoflow-server` qua `axum`).
-2. Sau đó chuyển sang **Milestone 05** (React Workflow Editor).
+1. Triển khai **Milestone 05**: Xây dựng Frontend React + TypeScript + Vite + React Flow + Zustand + TanStack Query trong `frontend/` gọi REST API.
+2. Sau đó chuyển sang **Milestone 06** (SSE realtime endpoint + EventSource UI + E2E finalization).
 
 ---
 
@@ -94,7 +95,12 @@
   - `tokio::task::JoinSet`, `JoinError` handling, `tokio::time::timeout` cancellation drain ([engine.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/engine.rs))
   - `tokio::sync::mpsc::Sender` cho `ExecutionEvent` ([engine.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/engine.rs))
   - Child `CancellationToken` tách biệt external cancel với fail-fast cancel ([engine.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/engine.rs))
-- **Dự kiến xuất hiện ở Milestone 04**: `sqlx` (`SqlitePool`, transactions), `axum` extractors & `IntoResponse`, `anyhow`, `std::sync::Mutex`/`RwLock` trong `AppState`, `tokio::spawn` background runner.
+- **Đã triển khai (Milestone 04)**:
+  - SQLx `SqlitePool`, WAL mode, `foreign_keys = ON`, transactions & embedded migrations ([lib.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-storage/src/lib.rs), [workflow_repo.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-storage/src/workflow_repo.rs), [execution_repo.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-storage/src/execution_repo.rs))
+  - Axum `Router`, Generic extractors (`State`, `Path`, `Query`, `Json`, `Bytes`) và `IntoResponse` ([routes/mod.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/routes/mod.rs), [error.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/error.rs))
+  - `std::sync::Mutex` (không giữ guard qua `.await`), `tokio::spawn` background tasks & `broadcast::Sender` hub ([state.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/state.rs), [runner.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/runner.rs))
+  - `#[tokio::main]` và `anyhow::Result` tại Composition Root ([main.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/main.rs))
+- **Dự kiến xuất hiện ở Milestone 06**: `axum::response::Sse`, `broadcast::Receiver` + DB replay deduplication (Milestone 05 tập trung vào Frontend React/TypeScript).
 
 ---
 
@@ -106,3 +112,4 @@
 | 2026-12-02 | Milestone 01 | Hoàn thành Rust Workspace 4 crates và Domain Models + DAG Validation trong `autoflow-core` (12/12 unit tests pass). |
 | 2026-12-02 | Milestone 02 | Hoàn thành `NodeExecutor`/`NodeResolver`, `NodeRegistry` và 5 MVP Nodes trong `autoflow-nodes` (33/33 tests toàn workspace pass). |
 | 2026-12-02 | Milestone 03 | Hoàn thành `ExecutionEngine` trong `autoflow-core` với 6 integration tests (`engine_tests.rs`, 39/39 tests toàn workspace pass). |
+| 2026-12-02 | Milestone 04 | Hoàn thành SQLite Persistence (`autoflow-storage`) và REST API + Runner (`autoflow-server`), 47/47 tests pass. |

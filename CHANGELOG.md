@@ -9,6 +9,11 @@ Tất cả các thay đổi quan trọng của dự án **AutoFlow** sẽ đư�
 ## [Unreleased]
 
 ### Added
+- **Milestone 04 — REST API & SQLite Persistence**:
+  - Tạo migration [0001_initial_schema.sql](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-storage/migrations/0001_initial_schema.sql) và `SqliteStorage` ([lib.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-storage/src/lib.rs)) bật WAL mode & `foreign_keys = ON`.
+  - Triển khai [WorkflowRepository](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-storage/src/workflow_repo.rs) (CRUD giao dịch, kiểm tra xung đột xóa khi có execution đang chạy) và [ExecutionRepository](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-storage/src/execution_repo.rs) (`create_pending`, `apply_event`, `get_detail`, `list_events`, `cleanup_stale_executions`).
+  - Triển khai [autoflow-server](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/main.rs): `AppState`, `ApiError`, background `runner`, và toàn bộ REST endpoints (`/api/health`, `/api/nodes`, `/api/workflows*`, `/api/executions*`).
+  - Bổ sung 8 integration tests ([storage_tests.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-storage/tests/storage_tests.rs), [api_tests.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/tests/api_tests.rs)).
 - **Milestone 03 — DAG Execution Engine**:
   - Triển khai [engine.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/engine.rs) (`ExecutionEngine`, `ExecutionSummary`) điều phối DAG bất đồng bộ bằng `tokio::task::JoinSet`, hỗ trợ thực thi song song các nhánh độc lập, rẽ nhánh + lan truyền `Skipped`, truyền dữ liệu đơn/fan-in, Fail-Fast, hủy qua `CancellationToken` và phát `ExecutionEvent` có `event_seq` qua `mpsc`.
   - Bổ sung `EngineError` trong [error.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/error.rs).

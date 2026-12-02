@@ -2,7 +2,7 @@
 
 Tài liệu này được thiết kế để bạn học Rust trực tiếp thông qua ngữ cảnh thực tế của AutoFlow, không phải giáo trình lý thuyết chung chung.
 
-> **Trạng thái hiện tại**: Đã hoàn thành **Milestones 01–03**. Toàn bộ phần lõi `autoflow-core` và `autoflow-nodes` đã triển khai: Ownership (`async move`), `JoinSet`, `tokio::sync::mpsc`, `CancellationToken` (parent/child) đã chuyển sang **`[ĐÃ TRIỂN KHAI]`**. Các khái niệm tầng Application & Persistence (`anyhow`, `Mutex`/`RwLock` trong `AppState`, `tokio::spawn`, `broadcast` SSE) đang ở trạng thái **`[DỰ KIẾN]`** cho Milestones 04–06.
+> **Trạng thái hiện tại**: Đã hoàn thành **Milestones 01–04** (toàn bộ Backend Rust). Toàn bộ các nhóm khái niệm Rust cốt lõi của Backend — bao gồm `Generics` (Axum extractors), `Mutex`, `anyhow`, `#[tokio::main]`, `tokio::spawn` và `broadcast` hub — đã chuyển sang **`[ĐÃ TRIỂN KHAI]`** kèm liên kết tới file thật; phần SSE stream (`axum::response::Sse`) sẽ hoàn thiện ở Milestone 06.
 
 ---
 
@@ -10,15 +10,15 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
 
 | Khái niệm | Trạng thái | Milestone áp dụng |
 | :--- | :--- | :--- |
-| Cargo Workspace, Module & Crate | `[ĐÃ TRIỂN KHAI]` | Milestone 01, 02, 03 |
-| Struct, Enum & Pattern Matching | `[ĐÃ TRIỂN KHAI]` | Milestone 01, 02, 03 |
-| Ownership, Borrowing & Lifetime | `[ĐÃ TRIỂN KHAI]` | Milestone 01, 02, 03 |
-| Error Handling (`Result`, `Option`, `thiserror`) | `[ĐÃ TRIỂN KHAI]` (`anyhow` dự kiến ở M4) | Milestone 01–04 |
-| Serialization với Serde | `[ĐÃ TRIỂN KHAI]` | Milestone 01–03 (tiếp tục M4) |
-| Traits & Trait Objects (`dyn NodeExecutor`, `dyn NodeResolver`) | `[ĐÃ TRIỂN KHAI]` | Milestone 02, 03 |
-| Smart Pointers (`Box` via `async_trait`, `Arc`) | `[ĐÃ TRIỂN KHAI]` (`Mutex`/`RwLock` ở M4) | Milestone 02–04 |
-| Async/Await, `JoinSet`, `select!`, `CancellationToken` | `[ĐÃ TRIỂN KHAI]` (`tokio::spawn` ở M4) | Milestone 02–04 |
-| Channels (`mpsc` đã có ở M3; `broadcast` ở M4/M6) | `[ĐÃ TRIỂN KHAI - M3: mpsc]` | Milestone 03, 04, 06 |
+| Cargo Workspace, Module & Crate | `[ĐÃ TRIỂN KHAI]` | Milestone 01–04 |
+| Struct, Enum & Pattern Matching | `[ĐÃ TRIỂN KHAI]` | Milestone 01–04 |
+| Ownership, Borrowing & Lifetime | `[ĐÃ TRIỂN KHAI]` | Milestone 01–04 |
+| Error Handling (`Result`, `Option`, `thiserror`, `anyhow`) | `[ĐÃ TRIỂN KHAI]` | Milestone 01–04 |
+| Serialization với Serde | `[ĐÃ TRIỂN KHAI]` | Milestone 01–04 |
+| Traits, Generics & Trait Objects (`dyn`) | `[ĐÃ TRIỂN KHAI]` | Milestone 02–04 |
+| Smart Pointers (`Box`, `Arc`, `Mutex`) | `[ĐÃ TRIỂN KHAI]` | Milestone 02–04 |
+| Async/Await, Tokio Runtime, `JoinSet`, `tokio::spawn`, `select!` | `[ĐÃ TRIỂN KHAI]` | Milestone 02–04 |
+| Channels (`mpsc` ở M3–M4; `broadcast` hub ở M4, SSE stream ở M6) | `[ĐÃ TRIỂN KHAI - M3/M4]` | Milestone 03, 04, 06 |
 
 ---
 
@@ -127,7 +127,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
 
 ---
 
-## 7. Generics `[DỰ KIẾN]`
+## 7. Generics `[ĐÃ TRIỂN KHAI - M4]`
 
 - **Khái niệm**: Tham số hóa kiểu dữ liệu (`fn foo<T: Trait>(x: T)`) để viết code tái sử dụng mà vẫn kiểm tra kiểu tĩnh và tối ưu hóa (*monomorphization*).
 - **Vấn đề giải quyết**: Viết logic chung an toàn kiểu mà không phải lặp code cho từng kiểu cụ thể.
@@ -140,7 +140,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
       Json(req): Json<CreateWorkflowRequest>,
   ) -> Result<impl IntoResponse, ApiError> { /* ... */ }
   ```
-- **Dự kiến xuất hiện ở đâu trong AutoFlow**: Axum handlers trong `autoflow-server`, `serde_json::from_value::<T>` trong các Node khi parse config.
+- **Vị trí thực tế trong AutoFlow (M2–M4)**: Axum generic extractors (`State<AppState>`, `Path<Uuid>`, `Query<ListExecutionsQuery>`, `Json<UpsertWorkflowRequest>`) trong [workflows.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/routes/workflows.rs) và [executions.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/routes/executions.rs), cùng `serde_json::from_value::<T>` trong các Nodes (M2).
 - **Những điểm cần chú ý**: Không lạm dụng generics lồng nhau phức tạp cho `ExecutionEngine` để giữ signature dễ đọc.
 
 ---
@@ -161,7 +161,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
 
 ---
 
-## 9. Smart Pointers (`Box`, `Arc`, `Mutex`, `RwLock`) `[ĐÃ TRIỂN KHAI - M2: Arc/Box]`
+## 9. Smart Pointers (`Box`, `Arc`, `Mutex`, `RwLock`) `[ĐÃ TRIỂN KHAI - M2/M4]`
 
 - **Khái niệm**:
   - `Box<T>`: Sở hữu duy nhất trên heap (dùng cho future trả về bởi `async_trait` hoặc recursive types).
@@ -176,12 +176,12 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
   // `std::sync::Mutex` phù hợp nếu chỉ insert/remove nhanh trong HashMap, KHÔNG giữ guard qua `.await`
   type ActiveTokens = Arc<std::sync::Mutex<HashMap<Uuid, CancellationToken>>>;
   ```
-- **Vị trí thực tế trong AutoFlow (M2)**: `Arc<dyn NodeExecutor>` trong [node.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/node.rs) và [registry.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/registry.rs) (và `Pin<Box<dyn Future>>` sinh ngầm bởi `#[async_trait]`). `Mutex`/`RwLock` cho `AppState` dự kiến triển khai ở M4.
+- **Vị trí thực tế trong AutoFlow (M2 & M4)**: `Arc<dyn NodeExecutor>` ([node.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/node.rs), [registry.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/registry.rs)), `Pin<Box<dyn Future>>` (`#[async_trait]`), và `Arc<Mutex<HashMap<Uuid, ...>>>` trong `AppState` ([state.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/state.rs)).
 - **Những điểm cần chú ý**: **Không bao giờ giữ `std::sync::MutexGuard` qua điểm `.await`** vì sẽ gây deadlock hoặc lỗi `!Send`; nếu cần lock qua `.await`, dùng `tokio::sync::RwLock`/`Mutex`, còn nếu chỉ thao tác `HashMap` đồng bộ rồi nhả lock ngay thì `std::sync::Mutex` nhanh và đơn giản hơn.
 
 ---
 
-## 10. Error Handling (`Result`, `Option`, `thiserror`, `anyhow`) `[ĐÃ TRIỂN KHAI - M1: thiserror/Result/Option]`
+## 10. Error Handling (`Result`, `Option`, `thiserror`, `anyhow`) `[ĐÃ TRIỂN KHAI - M1/M4]`
 
 - **Khái niệm**:
   - `Option<T>`: Có giá trị (`Some`) hoặc không có (`None`).
@@ -202,7 +202,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
       ExecutionFailed(String),
   }
   ```
-- **Vị trí thực tế trong AutoFlow (M1)**: `ValidationError`, `DomainError` (`thiserror`), `Result<(), ValidationError>` và `Option<String>` trong [error.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/error.rs) và [validation.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/validation.rs). (`anyhow` và `ApiError` sẽ được triển khai tại `autoflow-server` ở M4.)
+- **Vị trí thực tế trong AutoFlow (M1 & M4)**: `ValidationError` / `DomainError` / `EngineError` (`thiserror`) trong [error.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/error.rs), `StorageError` trong [autoflow-storage/src/error.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-storage/src/error.rs), `ApiError` (`IntoResponse`) trong [autoflow-server/src/error.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/error.rs), và `anyhow::Result` + `.with_context(...)` trong [main.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/main.rs).
 - **Những điểm cần chú ý**: Phân biệt rạch ròi `NodeError::Cancelled` với các lỗi thực thi khác để Engine không ghi nhầm node bị hủy thành `Failed`.
 
 ---
@@ -224,7 +224,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
 
 ---
 
-## 12. Tokio Runtime `[DỰ KIẾN]`
+## 12. Tokio Runtime `[ĐÃ TRIỂN KHAI - M4]`
 
 - **Khái niệm**: Runtime thực thi các `Future` trong Rust, cung cấp bộ lập lịch đa luồng (*work-stealing scheduler*), timer (`tokio::time`), I/O reactor và công cụ đồng bộ hóa.
 - **Vấn đề giải quyết**: Rust chuẩn chỉ có từ khóa `async/await` và trait `Future`, không kèm sẵn runtime.
@@ -237,7 +237,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
       Ok(())
   }
   ```
-- **Dự kiến xuất hiện ở đâu trong AutoFlow**: `autoflow-server` và toàn bộ async tests ở `autoflow-core`, `autoflow-nodes`, `autoflow-storage`.
+- **Vị trí thực tế trong AutoFlow (M2–M4)**: `#[tokio::main]` và `tokio::signal::ctrl_c()` trong [main.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/main.rs), `tokio::spawn` trong [runner.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/runner.rs), và `#[tokio::test]` trên toàn bộ workspace tests.
 - **Những điểm cần chú ý**: Kích hoạt đúng các feature cần thiết của `tokio` (ví dụ `rt-multi-thread`, `macros`, `sync`, `time`, `signal`).
 
 ---
@@ -261,7 +261,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
 
 ---
 
-## 14. Channels (`mpsc`, `broadcast`) `[ĐÃ TRIỂN KHAI - M3: mpsc; M4/M6: broadcast]`
+## 14. Channels (`mpsc`, `broadcast`) `[ĐÃ TRIỂN KHAI - M3/M4: mpsc & broadcast hub; M6: SSE subscriber]`
 
 - **Khái niệm**: Cơ chế giao tiếp truyền thông điệp giữa các tác vụ bất đồng bộ thay vì chia sẻ bộ nhớ phức tạp ("Do not communicate by sharing memory; share memory by communicating"):
   - `tokio::sync::mpsc`: Nhiều người gửi, một người nhận (*Multi-Producer, Single-Consumer*).
@@ -275,7 +275,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
   let (tx, mut rx) = tokio::sync::mpsc::channel::<ExecutionEvent>(128);
   // Engine gọi `tx.send(event).await`; Consumer đọc `while let Some(ev) = rx.recv().await`
   ```
-- **Vị trí thực tế & dự kiến trong AutoFlow**: `tokio::sync::mpsc::Sender<ExecutionEvent>` đã triển khai trong [engine.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/engine.rs) và [engine_tests.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/tests/engine_tests.rs) (M3). Event Consumer & `broadcast` cho SSE sẽ triển khai tại `autoflow-server` (M4 & M6).
+- **Vị trí thực tế & dự kiến trong AutoFlow**: `mpsc::Sender<ExecutionEvent>` trong [engine.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/engine.rs) (M3), Event Consumer & `broadcast::Sender<ExecutionEvent>` hub trong [runner.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/runner.rs) & [state.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/state.rs) (M4). SSE endpoint đăng ký `broadcast::Receiver` sẽ hoàn thiện tại M6.
 - **Những điểm cần chú ý**: `broadcast` yêu cầu kiểu event implement `Clone` và có buffer giới hạn; cần xử lý `RecvError::Lagged` và replay từ SQLite để SSE client không mất sự kiện.
 
 ---
