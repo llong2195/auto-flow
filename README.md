@@ -4,7 +4,7 @@
 
 Dự án được xây dựng với mục tiêu kép: tạo ra một sản phẩm thực tế chạy trên một tiến trình duy nhất (**Modular Monolith**) bằng **Rust** (Backend) + **React** (Frontend), đồng thời đóng vai trò một codebase mẫu rõ ràng, chuẩn Rust idiomatic để người dùng đọc, phân tích và học Rust từ thực tế.
 
-> **Trạng thái hiện tại**: Đã hoàn thành toàn bộ Backend REST & SQLite (**Milestones 01–04**). Frontend React (`M5`) và tích hợp SSE realtime (`M6`) đang chờ triển khai. Xem chi tiết tiến độ thực tế tại [PROJECT-STATUS.md](file:///home/llong2195/Desktop/dev/auto-flow/PROJECT-STATUS.md).
+> **Trạng thái hiện tại**: Đã hoàn thành Backend REST & SQLite (**Milestones 01–04**) và Frontend React Workflow Editor (**Milestone 05**). Chỉ còn **Milestone 06** (SSE realtime streaming & E2E finalization). Xem chi tiết tiến độ thực tế tại [PROJECT-STATUS.md](file:///home/llong2195/Desktop/dev/auto-flow/PROJECT-STATUS.md).
 
 ---
 

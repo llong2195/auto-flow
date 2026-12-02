@@ -9,6 +9,10 @@ Tất cả các thay đổi quan trọng của dự án **AutoFlow** sẽ đư�
 ## [Unreleased]
 
 ### Added
+- **Milestone 05 — React Workflow Editor**:
+  - Khởi tạo ứng dụng `frontend/` với Vite, React, TypeScript, `@xyflow/react` (React Flow v12), Zustand và TanStack Query, cấu hình proxy `/api` tại [vite.config.ts](file:///home/llong2195/Desktop/dev/auto-flow/frontend/vite.config.ts).
+  - Tạo [autoflow.ts](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/types/autoflow.ts), [flowAdapter.ts](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/utils/flowAdapter.ts), REST client ([client.ts](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/api/client.ts)), query hooks ([hooks.ts](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/api/hooks.ts)) và [editorStore.ts](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/store/editorStore.ts).
+  - Triển khai giao diện đầy đủ: `WorkflowSidebar`, `NodePalette` (kéo thả & click-to-add từ `GET /api/nodes`), `CustomNode` (hỗ trợ 2 cổng `true`/`false` cho `condition` và đánh dấu lỗi validation), `WorkflowCanvas`, `NodeInspector` (form cho cả 5 MVP nodes) và `ExecutionPanel` (trigger payload, history, node input/output, cancel).
 - **Milestone 04 — REST API & SQLite Persistence**:
   - Tạo migration [0001_initial_schema.sql](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-storage/migrations/0001_initial_schema.sql) và `SqliteStorage` ([lib.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-storage/src/lib.rs)) bật WAL mode & `foreign_keys = ON`.
   - Triển khai [WorkflowRepository](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-storage/src/workflow_repo.rs) (CRUD giao dịch, kiểm tra xung đột xóa khi có execution đang chạy) và [ExecutionRepository](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-storage/src/execution_repo.rs) (`create_pending`, `apply_event`, `get_detail`, `list_events`, `cleanup_stale_executions`).

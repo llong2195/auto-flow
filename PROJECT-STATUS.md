@@ -7,8 +7,8 @@
 ## 1. Tổng quan trạng thái
 
 - **Giai đoạn hiện tại**: Đang triển khai MVP theo từng Milestone.
-- **Milestone triển khai hiện tại**: Đã hoàn thành **Milestone 04** (chuẩn bị bước vào Milestone 05).
-- **Trạng thái tổng thể**: `IN_PROGRESS` (đã hoàn thành Giai đoạn 0 và Milestones 01–04; còn lại Milestones 05–06).
+- **Milestone triển khai hiện tại**: Đã hoàn thành **Milestone 05** (chuẩn bị bước vào Milestone 06 cuối cùng).
+- **Trạng thái tổng thể**: `IN_PROGRESS` (đã hoàn thành Giai đoạn 0 và Milestones 01–05; còn lại Milestone 06).
 
 ### Quy ước trạng thái
 - `NOT_STARTED`: Chưa bắt đầu thực hiện.
@@ -27,7 +27,7 @@
 | **Milestone 02** | Node Runtime và Registry | `COMPLETED` | Đã triển khai `NodeExecutor`/`NodeResolver` trong `autoflow-core`, `validate_workflow_with_resolver`, `NodeRegistry`, template `{{...}}` và 5 MVP Nodes (`autoflow-nodes`) với 33 tests toàn workspace pass. |
 | **Milestone 03** | DAG Execution Engine | `COMPLETED` | Đã triển khai `ExecutionEngine` (`JoinSet`, rẽ nhánh + `Skipped` cascade, Fail-Fast, `CancellationToken`, `mpsc` events) với 6 integration tests (`engine_tests.rs`) và 39/39 tests toàn workspace pass. |
 | **Milestone 04** | REST API và SQLite Persistence | `COMPLETED` | Đã triển khai SQLite schema/repositories (`autoflow-storage`), `AppState`, runner & REST API (`autoflow-server`) với 47/47 tests toàn workspace pass + smoke test thực tế qua `curl` & restart. |
-| **Milestone 05** | React Workflow Editor | `NOT_STARTED` | Phụ thuộc Milestone 04 (khung API). |
+| **Milestone 05** | React Workflow Editor | `COMPLETED` | Đã triển khai `frontend/` (React, TypeScript, Vite, `@xyflow/react`, Zustand, TanStack Query); `npm run build` pass 0 lỗi và kiểm thử Vite `/api` proxy tới `autoflow-server` thành công. |
 | **Milestone 06** | Realtime Integration và Finalization | `NOT_STARTED` | Phụ thuộc Milestone 03, 04, 05. |
 
 ---
@@ -42,13 +42,13 @@
 - **Milestone 02**: Triển khai Node Contracts (`NodeExecutor`, `NodeResolver`, `NodeMetadata`, `NodeInput`, `NodeOutput`, `NodeContext`, `NodeError`) và `validate_workflow_with_resolver` trong `autoflow-core`; triển khai `NodeRegistry`, template interpolation `{{...}}` và 5 MVP Nodes (`manual_trigger`, `http_request`, `condition`, `delay`, `log`) trong `autoflow-nodes` (tổng 33 tests pass toàn workspace).
 - **Milestone 03**: Triển khai `ExecutionEngine` & `ExecutionSummary` trong `autoflow-core::engine` (chạy song song các nhánh sẵn sàng qua `JoinSet`, rẽ nhánh `condition` + lan truyền `Skipped`, Fail-Fast bằng `child_token()`, `CancellationToken`, phát `ExecutionEvent` có `event_seq` tăng dần qua `mpsc`) cùng 6 integration tests (`engine_tests.rs`, tổng 39 tests pass toàn workspace).
 - **Milestone 04**: Triển khai `autoflow-storage` (SQLite migration `0001_initial_schema.sql`, `SqliteStorage` với WAL + `foreign_keys(true)`, `WorkflowRepository`, `ExecutionRepository` kèm `cleanup_stale_executions`) và `autoflow-server` (`AppState`, `ApiError`, background `runner`, Axum REST API cho toàn bộ endpoints trừ SSE) với 8 integration tests mới (`storage_tests.rs` + `api_tests.rs`, tổng 47 tests pass toàn workspace).
+- **Milestone 05**: Khởi tạo ứng dụng React + TypeScript + Vite trong `frontend/`, ánh xạ DTO tại `types/autoflow.ts` + `utils/flowAdapter.ts`, REST client + TanStack Query hooks, Zustand `editorStore`, và các UI components (`WorkflowSidebar`, `NodePalette`, `CustomNode`, `WorkflowCanvas`, `NodeInspector`, `ExecutionPanel`).
 
 ### Đang thực hiện
-- Chưa có (đang chờ yêu cầu triển khai Milestone 05).
+- Chưa có (đang chờ yêu cầu triển khai Milestone 06).
 
 ### Công việc tiếp theo
-1. Triển khai **Milestone 05**: Xây dựng Frontend React + TypeScript + Vite + React Flow + Zustand + TanStack Query trong `frontend/` gọi REST API.
-2. Sau đó chuyển sang **Milestone 06** (SSE realtime endpoint + EventSource UI + E2E finalization).
+1. Triển khai **Milestone 06**: Endpoint SSE (`GET /api/executions/{id}/events`) trong `autoflow-server` (DB replay + `broadcast` + deduplication), hook `EventSource` cập nhật trạng thái từng Node trực tiếp trên React Flow canvas, kiểm thử E2E và hoàn thiện tài liệu.
 
 ---
 
@@ -113,3 +113,4 @@
 | 2026-12-02 | Milestone 02 | Hoàn thành `NodeExecutor`/`NodeResolver`, `NodeRegistry` và 5 MVP Nodes trong `autoflow-nodes` (33/33 tests toàn workspace pass). |
 | 2026-12-02 | Milestone 03 | Hoàn thành `ExecutionEngine` trong `autoflow-core` với 6 integration tests (`engine_tests.rs`, 39/39 tests toàn workspace pass). |
 | 2026-12-02 | Milestone 04 | Hoàn thành SQLite Persistence (`autoflow-storage`) và REST API + Runner (`autoflow-server`), 47/47 tests pass. |
+| 2026-12-02 | Milestone 05 | Hoàn thành React Workflow Editor trong `frontend/` (`tsc -b && vite build` pass 0 lỗi, verified dev proxy tới `autoflow-server`). |

@@ -2,7 +2,7 @@
 
 Tài liệu này là bản đồ dẫn đường dành cho bạn để đọc, hiểu và học Rust từ source code thực tế của AutoFlow.
 
-> **Trạng thái hiện tại**: Đã hoàn thành **Milestones 01–04** (toàn bộ Backend Rust: `autoflow-core`, `autoflow-nodes`, `autoflow-storage`, `autoflow-server` REST API). Milestones 05–06 (React Frontend & SSE Realtime) vẫn ở trạng thái khung kế hoạch.
+> **Trạng thái hiện tại**: Đã hoàn thành **Milestones 01–05** (toàn bộ Backend Rust và React Workflow Editor `frontend/`). Còn lại **Milestone 06** (SSE realtime streaming & finalization).
 
 ---
 
@@ -134,14 +134,24 @@ Tài liệu này là bản đồ dẫn đường dành cho bạn để đọc, h
 
 ---
 
-## Milestone 05: React Workflow Editor `[CHƯA TRIỂN KHAI]`
+## Milestone 05: React Workflow Editor `[ĐÃ TRIỂN KHAI]`
 
-- **Mục tiêu đọc hiểu**: Hiểu cấu trúc Frontend TypeScript kết nối với REST API của Rust backend, cách React Flow biểu diễn nodes/edges và cách sync với Zustand + TanStack Query.
-- **Danh sách file dự kiến**:
-  1. `frontend/package.json` và `src/types/`
-  2. `src/api/` (REST client & TanStack Query hooks)
-  3. `src/store/` (Zustand store cho editor)
-  4. `src/components/` (Canvas, Node Palette, Inspector, Execution History panel)
+- **Mục tiêu đọc hiểu**: Hiểu cách Frontend TypeScript ánh xạ 1-1 với JSON DTOs của Rust backend, cách tách Server State (TanStack Query) khỏi Editor UI State (Zustand), và cách React Flow biểu diễn node/handle (`true`/`false`).
+
+### Thứ tự đọc file khuyến nghị
+1. [frontend/vite.config.ts](file:///home/llong2195/Desktop/dev/auto-flow/frontend/vite.config.ts) & [package.json](file:///home/llong2195/Desktop/dev/auto-flow/frontend/package.json) — Cấu hình Vite proxy `/api` trỏ tới `http://127.0.0.1:3000`.
+2. [frontend/src/types/autoflow.ts](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/types/autoflow.ts) — Interface TypeScript khớp 1-1 với Serde structs trong `autoflow-core`/`autoflow-server`.
+3. [frontend/src/utils/flowAdapter.ts](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/utils/flowAdapter.ts) — Adapter thuần túy chuyển đổi qua lại giữa `WorkflowNode`/`WorkflowEdge` và React Flow `Node`/`Edge`.
+4. [frontend/src/api/client.ts](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/api/client.ts) & [hooks.ts](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/api/hooks.ts) — REST fetch wrapper + `ApiClientError` và TanStack Query hooks.
+5. [frontend/src/store/editorStore.ts](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/store/editorStore.ts) — Zustand store quản lý `nodes`, `edges`, `selectedNodeId`, `dirty`, `validationIssues`.
+6. Components UI: [WorkflowSidebar.tsx](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/components/WorkflowSidebar.tsx), [NodePalette.tsx](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/components/NodePalette.tsx), [CustomNode.tsx](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/components/CustomNode.tsx), [WorkflowCanvas.tsx](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/components/WorkflowCanvas.tsx), [NodeInspector.tsx](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/components/NodeInspector.tsx), [ExecutionPanel.tsx](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/components/ExecutionPanel.tsx) và [App.tsx](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/App.tsx).
+
+### Giải thích chi tiết cho người đọc code
+- **Phân tách Server State vs Editor State**:
+  - **TanStack Query** (`hooks.ts`) giữ cache dữ liệu từ SQLite (`/api/workflows`, `/api/nodes`, `/api/executions/*`). Khi tạo/sửa/xóa/execute thành công, `invalidateQueries` tự động làm mới danh sách.
+  - **Zustand** (`editorStore.ts`) giữ bản nháp đang kéo thả trên canvas (`dirty = true`) để thao tác mượt 60fps mà không gửi HTTP request sau từng pixel kéo chuột. Khi bấm **Save**, **Validate** hoặc **Execute**, `flowAdapter` chuyển đổi `nodes`/`edges` từ React Flow thành `UpsertWorkflowRequest` gửi lên Rust backend.
+- **Dynamic Node Catalog**:
+  - `NodePalette` và `CustomNode` không hardcode danh sách node; cả hai đọc từ `useNodeCatalog()` (`GET /api/nodes`) để biết `category`, `display_name`, `description` và `output_ports` (`["true", "false"]` cho `condition`).
 
 ---
 
