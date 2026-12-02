@@ -2,7 +2,7 @@
 
 Tài liệu này là bản đồ dẫn đường dành cho bạn để đọc, hiểu và học Rust từ source code thực tế của AutoFlow.
 
-> **Trạng thái hiện tại**: Đã hoàn thành **Milestone 01** (`autoflow-core` và Cargo Workspace 4 crates). Các Milestone 02–06 vẫn ở trạng thái khung kế hoạch. Sau mỗi Milestone tiếp theo, AI sẽ tiếp tục cập nhật hướng dẫn đọc code chi tiết vào tài liệu này.
+> **Trạng thái hiện tại**: Đã hoàn thành **Milestone 01** (`autoflow-core` models/validation) và **Milestone 02** (`autoflow-core::node` + `autoflow-nodes`). Các Milestone 03–06 vẫn ở trạng thái khung kế hoạch. Sau mỗi Milestone tiếp theo, AI sẽ tiếp tục cập nhật hướng dẫn đọc code chi tiết vào tài liệu này.
 
 ---
 
@@ -49,19 +49,34 @@ Tài liệu này là bản đồ dẫn đường dành cho bạn để đọc, h
 
 ---
 
-## Milestone 02: Node Runtime và Registry `[CHƯA TRIỂN KHAI]`
+## Milestone 02: Node Runtime và Registry `[ĐÃ TRIỂN KHAI]`
 
-- **Mục tiêu đọc hiểu**: Hiểu cách tách Node khỏi Engine thông qua Traits và Trait Objects (`Arc<dyn NodeExecutor>`), và cách viết async Node đầu tiên (`http_request`, `delay`).
-- **Danh sách file dự kiến**:
-  1. `crates/autoflow-core/src/node.rs` (`NodeExecutor`, `NodeResolver`, `NodeInput`, `NodeOutput`, `NodeContext`)
-  2. `crates/autoflow-nodes/src/lib.rs` và `registry.rs`
-  3. `crates/autoflow-nodes/src/template.rs`
-  4. `crates/autoflow-nodes/src/nodes/` (`manual_trigger.rs`, `http_request.rs`, `condition.rs`, `delay.rs`, `log.rs`)
-  5. Tests cho từng Node và `NodeRegistry`
-- **Các điểm trọng tâm sẽ được AI giải thích sau M2**:
-  - Dynamic dispatch với `Arc<dyn NodeExecutor>` và lý do dùng `#[async_trait]`.
-  - Dùng `tokio::select!` để hủy `sleep` và HTTP request khi nhận `CancellationToken`.
-  - Cách deserializing `serde_json::Value` thành typed config struct bên trong mỗi Node.
+- **Mục tiêu đọc hiểu**: Hiểu cách tách rời Node Implementations khỏi `ExecutionEngine` bằng Dependency Inversion (`NodeExecutor`, `NodeResolver`, `Arc<dyn NodeExecutor>`), cách chuyển JSON động thành typed config, và cách xử lý hủy ngang (`CancellationToken` + `tokio::select!`).
+
+### Thứ tự đọc file khuyến nghị
+1. [crates/autoflow-core/src/node.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/node.rs) — Hợp đồng cốt lõi: `NodeMetadata`, `NodeInput`, `NodeContext`, `NodeOutput`, `NodeError`, `NodeExecutor`, `NodeResolver`.
+2. [crates/autoflow-core/src/validation.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/validation.rs) — Xem cách `validate_workflow_with_resolver` tái sử dụng `validate_structure_into` và kiểm tra thêm `node_type`, `validate_config`, `source_handle`.
+3. [crates/autoflow-nodes/Cargo.toml](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/Cargo.toml) & [lib.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/lib.rs) — Xác nhận `autoflow-nodes` không chứa bất kỳ tham chiếu nào tới `ExecutionEngine`, SQLite hay Axum.
+4. [crates/autoflow-nodes/src/template.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/template.rs) — Hàm `extract_path` và `resolve_template` / `resolve_json_templates`.
+5. [crates/autoflow-nodes/src/registry.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/registry.rs) — `NodeRegistry` lưu `HashMap<String, Arc<dyn NodeExecutor>>` và triển khai `NodeResolver`.
+6. Các Node từ đơn giản tới bất đồng bộ phức tạp hơn:
+   - [manual_trigger.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/nodes/manual_trigger.rs)
+   - [log.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/nodes/log.rs)
+   - [condition.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/nodes/condition.rs)
+   - [delay.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/nodes/delay.rs)
+   - [http_request.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/nodes/http_request.rs)
+7. [crates/autoflow-nodes/tests/registry_validation_test.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/tests/registry_validation_test.rs) — Integration test kiểm tra workflow 5 nodes qua `NodeRegistry`.
+
+### Giải thích chi tiết cho người đọc code
+- **Dependency Inversion & Trait Objects**:
+  - `autoflow-core` không biết `HttpRequestNode` hay `reqwest` tồn tại; nó chỉ biết `NodeExecutor` và `NodeResolver` trong `node.rs`.
+  - `NodeRegistry` dùng `HashMap<String, Arc<dyn NodeExecutor>>` để chứa đồng thời 5 kiểu struct khác nhau và chia sẻ chúng qua nhiều Tokio task mà không cần clone struct (chỉ tăng atomic refcount của `Arc`, giữ nguyên connection pool của `reqwest::Client`).
+  - `#[async_trait]` biến hàm `async fn execute(&self, ...)` thành hàm trả về `Pin<Box<dyn Future<Output = Result<NodeOutput, NodeError>> + Send + '_>>`, giúp `NodeExecutor` dùng được như `dyn NodeExecutor`.
+- **Ownership & Async trong từng Node**:
+  - `NodeContext` và `NodeInput` được truyền theo giá trị (*owned*) vì khi sang M3, `ExecutionEngine` sẽ spawn mỗi node vào một Tokio task riêng (`JoinSet::spawn` đòi hỏi `'static`).
+  - Trong `DelayNode` và `HttpRequestNode`, `tokio::select! { biased; _ = ctx.cancel_token.cancelled() => ..., _ = work => ... }` đua giữa tín hiệu hủy và tác vụ ngủ/mạng; từ khóa `biased` ưu tiên kiểm tra nhánh cancel trước nếu cả hai cùng sẵn sàng.
+- **Typed Config từ JSON động**:
+  - Mỗi Node định nghĩa struct config riêng (`DelayConfig`, `ConditionConfig`, `HttpRequestConfig`, `LogConfig`, `ManualTriggerConfig`) và dùng `serde_json::from_value` trong một hàm `parse_and_validate` dùng chung cho cả `validate_config` và `execute`, tránh lặp code kiểm tra.
 
 ---
 

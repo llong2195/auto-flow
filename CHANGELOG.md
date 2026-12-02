@@ -9,6 +9,11 @@ Tất cả các thay đổi quan trọng của dự án **AutoFlow** sẽ đư�
 ## [Unreleased]
 
 ### Added
+- **Milestone 02 — Node Runtime & Registry**:
+  - Định nghĩa Node Contracts (`NodeExecutor`, `NodeResolver`, `NodeMetadata`, `NodeInput`, `NodeOutput`, `NodeContext`, `NodeError`) trong [node.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/node.rs).
+  - Bổ sung `validate_workflow_with_resolver` trong [validation.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/validation.rs) để kiểm tra `node_type`, `validate_config` và `source_handle`.
+  - Triển khai [NodeRegistry](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/registry.rs), helper nội suy `{{...}}` ([template.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/template.rs)), và 5 MVP Nodes (`manual_trigger`, `http_request`, `condition`, `delay`, `log`) trong `crates/autoflow-nodes/src/nodes/`.
+  - Bổ sung 21 tests mới (14 tests trong `autoflow-core`, 17 unit tests + 2 integration tests trong `autoflow-nodes`).
 - **Milestone 01 — Rust Workspace & Domain Models**:
   - Khởi tạo `.gitignore` và Cargo Workspace (`Cargo.toml`) gồm 4 crates: `autoflow-core`, `autoflow-nodes`, `autoflow-storage`, `autoflow-server`.
   - Triển khai tầng lỗi domain và validation (`DomainError`, `ValidationError`, `ValidationErrorCode`, `ValidationIssue`) trong [error.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/error.rs).

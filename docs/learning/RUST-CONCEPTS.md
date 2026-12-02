@@ -2,7 +2,7 @@
 
 Tài liệu này được thiết kế để bạn học Rust trực tiếp thông qua ngữ cảnh thực tế của AutoFlow, không phải giáo trình lý thuyết chung chung.
 
-> **Trạng thái hiện tại**: Đã hoàn thành **Milestone 01**. Các khái niệm nền tảng của Workspace, Domain Models, Error Handling, Borrowing, Serde và Module/Crate đã chuyển sang **`[ĐÃ TRIỂN KHAI]`** kèm liên kết tới code thực tế; các khái niệm về Trait Objects, Smart Pointers và Tokio Async đang ở trạng thái **`[DỰ KIẾN]`** cho Milestone 02–06.
+> **Trạng thái hiện tại**: Đã hoàn thành **Milestone 01 & 02**. Các khái niệm về Workspace, Domain Models, Error Handling, Borrowing, Serde, Traits, Trait Objects (`dyn`), Smart Pointers (`Box`/`Arc`), `async/await` và `tokio::select!` + `CancellationToken` đã chuyển sang **`[ĐÃ TRIỂN KHAI]`** kèm liên kết tới code thực tế; `JoinSet`, `Mutex`/`RwLock` và Channels (`mpsc`/`broadcast`) đang ở trạng thái **`[DỰ KIẾN]`** cho Milestone 03–06.
 
 ---
 
@@ -10,15 +10,15 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
 
 | Khái niệm | Trạng thái | Milestone áp dụng |
 | :--- | :--- | :--- |
-| Cargo Workspace, Module & Crate | `[ĐÃ TRIỂN KHAI]` | Milestone 01 |
-| Struct, Enum & Pattern Matching | `[ĐÃ TRIỂN KHAI]` | Milestone 01 |
-| Borrowing & Lifetime elision | `[ĐÃ TRIỂN KHAI]` | Milestone 01 (tiếp tục ở M2–M3) |
-| Error Handling (`Result`, `Option`, `thiserror`) | `[ĐÃ TRIỂN KHAI]` (`anyhow` dự kiến ở M4) | Milestone 01, 04 |
-| Serialization với Serde | `[ĐÃ TRIỂN KHAI]` | Milestone 01 (tiếp tục ở M2, M4) |
-| Ownership (cho Async/Spawn) | `[DỰ KIẾN]` | Milestone 02–03 |
-| Traits, Generics & Trait Objects (`dyn`) | `[DỰ KIẾN]` | Milestone 02, 03 |
-| Smart Pointers (`Box`, `Arc`, `Mutex`, `RwLock`) | `[DỰ KIẾN]` | Milestone 02, 03, 04 |
-| Async/Await, Tokio Runtime, Concurrency & Channels | `[DỰ KIẾN]` | Milestone 02, 03, 04, 06 |
+| Cargo Workspace, Module & Crate | `[ĐÃ TRIỂN KHAI]` | Milestone 01, 02 |
+| Struct, Enum & Pattern Matching | `[ĐÃ TRIỂN KHAI]` | Milestone 01, 02 |
+| Borrowing & Lifetime elision | `[ĐÃ TRIỂN KHAI]` | Milestone 01, 02 |
+| Error Handling (`Result`, `Option`, `thiserror`) | `[ĐÃ TRIỂN KHAI]` (`anyhow` dự kiến ở M4) | Milestone 01, 02, 04 |
+| Serialization với Serde | `[ĐÃ TRIỂN KHAI]` | Milestone 01, 02 (tiếp tục M4) |
+| Traits & Trait Objects (`dyn NodeExecutor`) | `[ĐÃ TRIỂN KHAI]` | Milestone 02 (tiếp tục M3) |
+| Smart Pointers (`Box` via `async_trait`, `Arc`) | `[ĐÃ TRIỂN KHAI]` (`Mutex`/`RwLock` ở M4) | Milestone 02, 03, 04 |
+| Async/Await, `tokio::select!`, `CancellationToken` | `[ĐÃ TRIỂN KHAI]` (`JoinSet` & Channels ở M3–M6) | Milestone 02, 03, 04, 06 |
+| Ownership (cho `JoinSet::spawn` & Channels) | `[DỰ KIẾN]` | Milestone 03, 04, 06 |
 
 ---
 
@@ -110,7 +110,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
 
 ---
 
-## 6. Traits `[DỰ KIẾN]`
+## 6. Traits `[ĐÃ TRIỂN KHAI - M2]`
 
 - **Khái niệm**: Định nghĩa một tập hành vi dùng chung (tương tự *interface* trong các ngôn ngữ khác nhưng mạnh hơn, hỗ trợ default methods và associated types).
 - **Vấn đề giải quyết**: Tách biệt hợp đồng (contract) khỏi hiện thực cụ thể (Dependency Inversion).
@@ -122,7 +122,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
       fn list_metadata(&self) -> Vec<NodeMetadata>;
   }
   ```
-- **Dự kiến xuất hiện ở đâu trong AutoFlow**: `NodeExecutor` và `NodeResolver` trong `autoflow-core`, được implement bởi `autoflow-nodes`. Ngoài ra còn dùng các standard traits như `Debug`, `Clone`, `Default`, `From`.
+- **Vị trí thực tế trong AutoFlow (M2)**: `NodeExecutor` và `NodeResolver` trong [node.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/node.rs), được triển khai bởi `NodeRegistry` ([registry.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/registry.rs)) và 5 MVP Nodes trong `crates/autoflow-nodes/src/nodes/`. Ngoài ra còn dùng standard traits `Default`, `Clone`, `Debug`, `FromStr`, `Display`.
 - **Những điểm cần chú ý**: Tránh tạo trait cho mọi struct nếu chỉ có đúng 1 implementation và không có ranh giới crate cần đảo ngược phụ thuộc.
 
 ---
@@ -145,7 +145,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
 
 ---
 
-## 8. Trait Objects (`dyn Trait`) `[DỰ KIẾN]`
+## 8. Trait Objects (`dyn Trait`) `[ĐÃ TRIỂN KHAI - M2]`
 
 - **Khái niệm**: Cho phép lưu trữ và gọi các kiểu khác nhau nhưng cùng implement một trait thông qua con trỏ và bảng hàm ảo (*vtable* — dynamic dispatch).
 - **Vấn đề giải quyết**: Lưu tập hợp hỗn hợp các loại Node (`ManualTriggerNode`, `HttpRequestNode`, `DelayNode`...) trong cùng một `HashMap`.
@@ -156,12 +156,12 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
       executors: HashMap<String, Arc<dyn NodeExecutor>>,
   }
   ```
-- **Dự kiến xuất hiện ở đâu trong AutoFlow**: `autoflow-core/src/node.rs` và `autoflow-nodes/src/registry.rs`.
+- **Vị trí thực tế trong AutoFlow (M2)**: `Arc<dyn NodeExecutor>` và `&dyn NodeResolver` trong [node.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/node.rs), [validation.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/validation.rs) (`validate_workflow_with_resolver`) và `HashMap<String, Arc<dyn NodeExecutor>>` trong [registry.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/registry.rs).
 - **Những điểm cần chú ý**: Trait muốn dùng làm `dyn Trait` phải thỏa *dyn-compatibility* (object safety). Vì `async fn` thuần trong trait chưa trực tiếp dyn-compatible ổn định cho mọi trường hợp, AutoFlow dùng `#[async_trait]` (desugar thành `Pin<Box<dyn Future + Send>>`).
 
 ---
 
-## 9. Smart Pointers (`Box`, `Arc`, `Mutex`, `RwLock`) `[DỰ KIẾN]`
+## 9. Smart Pointers (`Box`, `Arc`, `Mutex`, `RwLock`) `[ĐÃ TRIỂN KHAI - M2: Arc/Box]`
 
 - **Khái niệm**:
   - `Box<T>`: Sở hữu duy nhất trên heap (dùng cho future trả về bởi `async_trait` hoặc recursive types).
@@ -176,7 +176,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
   // `std::sync::Mutex` phù hợp nếu chỉ insert/remove nhanh trong HashMap, KHÔNG giữ guard qua `.await`
   type ActiveTokens = Arc<std::sync::Mutex<HashMap<Uuid, CancellationToken>>>;
   ```
-- **Dự kiến xuất hiện ở đâu trong AutoFlow**: `NodeRegistry` (`Arc<dyn NodeExecutor>`), `AppState` trong `autoflow-server` (`active_executions`, `event_channels`).
+- **Vị trí thực tế trong AutoFlow (M2)**: `Arc<dyn NodeExecutor>` trong [node.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/node.rs) và [registry.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/registry.rs) (và `Pin<Box<dyn Future>>` sinh ngầm bởi `#[async_trait]`). `Mutex`/`RwLock` cho `AppState` dự kiến triển khai ở M4.
 - **Những điểm cần chú ý**: **Không bao giờ giữ `std::sync::MutexGuard` qua điểm `.await`** vì sẽ gây deadlock hoặc lỗi `!Send`; nếu cần lock qua `.await`, dùng `tokio::sync::RwLock`/`Mutex`, còn nếu chỉ thao tác `HashMap` đồng bộ rồi nhả lock ngay thì `std::sync::Mutex` nhanh và đơn giản hơn.
 
 ---
@@ -207,7 +207,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
 
 ---
 
-## 11. Async/Await `[DỰ KIẾN]`
+## 11. Async/Await `[ĐÃ TRIỂN KHAI - M2]`
 
 - **Khái niệm**: Cú pháp viết code bất đồng bộ trông như code tuần tự. Một `async fn` không chạy ngay mà trả về một `Future` lười (*lazy*), chỉ tiến triển khi được `.await` (được runtime poll).
 - **Vấn đề giải quyết**: Thực thi hàng loạt thao tác I/O (HTTP requests, SQLite queries, delay timers, SSE streams) mà không block OS thread.
@@ -219,7 +219,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
       _ = ctx.cancel_token.cancelled() => Err(NodeError::Cancelled),
   }
   ```
-- **Dự kiến xuất hiện ở đâu trong AutoFlow**: `HttpRequestNode`, `DelayNode`, `ExecutionEngine`, `autoflow-storage`, `autoflow-server`.
+- **Vị trí thực tế trong AutoFlow (M2)**: `NodeExecutor::execute` trong [node.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/node.rs), `DelayNode` ([delay.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/nodes/delay.rs)), `HttpRequestNode` ([http_request.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/nodes/http_request.rs)), và các `#[tokio::test]` async tests trong `autoflow-nodes`. (Sẽ mở rộng sang `ExecutionEngine` ở M3 và SQLx/Axum ở M4.)
 - **Những điểm cần chú ý**: Không chạy tác vụ CPU nặng hoặc blocking I/O (như `std::thread::sleep`) trực tiếp trong async task vì sẽ làm tắc nghẽn worker thread của Tokio.
 
 ---
@@ -242,7 +242,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
 
 ---
 
-## 13. Concurrency (`tokio::spawn`, `JoinSet`, `select!`, `CancellationToken`) `[DỰ KIẾN]`
+## 13. Concurrency (`tokio::spawn`, `JoinSet`, `select!`, `CancellationToken`) `[ĐÃ TRIỂN KHAI - M2: select!/CancellationToken; M3: JoinSet]`
 
 - **Khái niệm**: Chạy nhiều tác vụ đan xen/song song trong một tiến trình. `JoinSet` quản lý một tập các task động sinh ra trong runtime và thu hoạch kết quả khi từng task xong. `tokio::select!` đua nhiều `Future` và phản ứng với nhánh hoàn thành trước.
 - **Vấn đề giải quyết**: Cho phép các nhánh độc lập trong DAG chạy song song và cho phép hủy tức thời mọi node đang chạy.
@@ -256,7 +256,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
       _ = cancel_token.cancelled() => { join_set.abort_all(); }
   }
   ```
-- **Dự kiến xuất hiện ở đâu trong AutoFlow**: `autoflow-core/src/engine.rs` (Milestone 03) và `autoflow-server` runner (Milestone 04).
+- **Vị trí thực tế & dự kiến trong AutoFlow**: `tokio::select!` + `CancellationToken` đã triển khai trong [delay.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/nodes/delay.rs) và [http_request.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/nodes/http_request.rs) (M2). `JoinSet` sẽ triển khai trong `autoflow-core/src/engine.rs` (M3) và `tokio::spawn` background runner trong `autoflow-server` (M4).
 - **Những điểm cần chú ý**: Chú ý xử lý `JoinError` (khi task panic hoặc bị abort) khi đọc kết quả từ `JoinSet::join_next()`.
 
 ---

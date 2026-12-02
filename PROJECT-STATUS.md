@@ -7,8 +7,8 @@
 ## 1. Tổng quan trạng thái
 
 - **Giai đoạn hiện tại**: Đang triển khai MVP theo từng Milestone.
-- **Milestone triển khai hiện tại**: Đã hoàn thành **Milestone 01** (chuẩn bị bước vào Milestone 02).
-- **Trạng thái tổng thể**: `IN_PROGRESS` (đã hoàn thành Giai đoạn 0 và Milestone 01; còn lại Milestones 02–06).
+- **Milestone triển khai hiện tại**: Đã hoàn thành **Milestone 02** (chuẩn bị bước vào Milestone 03).
+- **Trạng thái tổng thể**: `IN_PROGRESS` (đã hoàn thành Giai đoạn 0, Milestone 01 và Milestone 02; còn lại Milestones 03–06).
 
 ### Quy ước trạng thái
 - `NOT_STARTED`: Chưa bắt đầu thực hiện.
@@ -24,7 +24,7 @@
 | :--- | :--- | :--- | :--- |
 | **Giai đoạn 0** | Tài liệu nền tảng & Thiết kế kiến trúc | `COMPLETED` | Đã hoàn thiện và kiểm tra toàn bộ 25 file tài liệu (`AGENTS.md`, `README.md`, `docs/*`). |
 | **Milestone 01** | Rust Workspace và Domain Models | `COMPLETED` | Đã khởi tạo Cargo Workspace 4 crates, Domain Models, Errors, DAG Validation (`autoflow-core`) với 12/12 unit tests pass. |
-| **Milestone 02** | Node Runtime và Registry | `NOT_STARTED` | Phụ thuộc Milestone 01. |
+| **Milestone 02** | Node Runtime và Registry | `COMPLETED` | Đã triển khai `NodeExecutor`/`NodeResolver` trong `autoflow-core`, `validate_workflow_with_resolver`, `NodeRegistry`, template `{{...}}` và 5 MVP Nodes (`autoflow-nodes`) với 33 tests toàn workspace pass. |
 | **Milestone 03** | DAG Execution Engine | `NOT_STARTED` | Phụ thuộc Milestone 01, 02. |
 | **Milestone 04** | REST API và SQLite Persistence | `NOT_STARTED` | Phụ thuộc Milestone 01, 02, 03. |
 | **Milestone 05** | React Workflow Editor | `NOT_STARTED` | Phụ thuộc Milestone 04 (khung API). |
@@ -39,13 +39,14 @@
 - Xác định phạm vi MVP (5 loại Node, Modular Monolith, SQLite, REST + SSE, React Flow).
 - Hoàn thiện toàn bộ 25 tài liệu nền tảng, kiến trúc (`docs/architecture/`), học Rust (`docs/learning/`), ADR (`docs/decisions/`) và kế hoạch 6 Milestones (`docs/plans/`).
 - **Milestone 01**: Khởi tạo Cargo Workspace 4 crates (`autoflow-core`, `autoflow-nodes`, `autoflow-storage`, `autoflow-server`), `.gitignore`, Domain Models (`Workflow`, `WorkflowNode`, `WorkflowEdge`, `Execution`, `NodeExecution`, `ExecutionEvent`), Errors (`thiserror`) và DAG Validator (`validate_workflow_structure` với Kahn's algorithm) cùng 12 unit tests pass.
+- **Milestone 02**: Triển khai Node Contracts (`NodeExecutor`, `NodeResolver`, `NodeMetadata`, `NodeInput`, `NodeOutput`, `NodeContext`, `NodeError`) và `validate_workflow_with_resolver` trong `autoflow-core`; triển khai `NodeRegistry`, template interpolation `{{...}}` và 5 MVP Nodes (`manual_trigger`, `http_request`, `condition`, `delay`, `log`) trong `autoflow-nodes` (tổng 33 tests pass toàn workspace).
 
 ### Đang thực hiện
-- Chưa có (đang chờ yêu cầu triển khai Milestone 02).
+- Chưa có (đang chờ yêu cầu triển khai Milestone 03).
 
 ### Công việc tiếp theo
-1. Triển khai **Milestone 02**: Định nghĩa `NodeExecutor` / `NodeResolver` traits trong `autoflow-core::node` và cài đặt `NodeRegistry` + 5 MVP Nodes trong `autoflow-nodes`.
-2. Sau đó chuyển sang **Milestone 03** (`ExecutionEngine`).
+1. Triển khai **Milestone 03**: Xây dựng `ExecutionEngine` trong `autoflow-core::engine` (lập lịch DAG với `JoinSet`, rẽ nhánh `condition` + `Skipped` propagation, Fail-Fast, `CancellationToken`, `mpsc` events).
+2. Sau đó chuyển sang **Milestone 04** (`autoflow-storage` SQLite + `autoflow-server` REST API).
 
 ---
 
@@ -73,7 +74,7 @@
 
 ## 6. Kiến thức Rust đã xuất hiện trong source code
 
-*(Hiện tại chưa có source code Rust được triển khai. Mục này sẽ được AI cập nhật sau mỗi Milestone khi code thực tế được viết.)*
+*(Mục này được AI cập nhật liên tục sau mỗi Milestone khi code thực tế được viết.)*
 
 - **Đã triển khai (Milestone 01)**:
   - Cargo Workspace & `[workspace.dependencies]` ([Cargo.toml](file:///home/llong2195/Desktop/dev/auto-flow/Cargo.toml))
@@ -82,7 +83,12 @@
   - Error Handling với `Result`, `Option`, `thiserror` ([error.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/error.rs))
   - Serialization với `serde` / `serde_json` (`#[serde(rename_all = "snake_case")]`, `#[serde(default)]`) ([workflow.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/model/workflow.rs))
   - Borrowing (`&Workflow`, `HashMap<&str, &WorkflowNode>`) & Lifetime elision trong Kahn's algorithm ([validation.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/validation.rs))
-- **Dự kiến xuất hiện ở Milestone 02**: Traits (`NodeExecutor`, `NodeResolver`), Trait Objects (`Arc<dyn NodeExecutor>`), `#[async_trait]`, `tokio::select!`, `CancellationToken`.
+- **Đã triển khai (Milestone 02)**:
+  - Traits (`NodeExecutor`, `NodeResolver`) & Trait Objects (`Arc<dyn NodeExecutor>`, `&dyn NodeResolver`) ([node.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/node.rs), [registry.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/registry.rs))
+  - `#[async_trait]` và `Send + Sync` bounds ([node.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/node.rs))
+  - `tokio::select!` (nhánh `biased`) & `CancellationToken` ([delay.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/nodes/delay.rs), [http_request.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/nodes/http_request.rs))
+  - Deserialization strongly-typed config từ `serde_json::Value` ([condition.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/nodes/condition.rs), [log.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/nodes/log.rs))
+- **Dự kiến xuất hiện ở Milestone 03**: `tokio::task::JoinSet`, `tokio::sync::mpsc`, Ownership (`async move`) qua task boundaries.
 
 ---
 
@@ -92,3 +98,4 @@
 | :--- | :--- | :--- |
 | 2026-12-02 | Giai đoạn 0 | Khởi tạo `PROJECT-STATUS.md` và toàn bộ hệ thống tài liệu nền tảng cho AutoFlow (chưa triển khai source code). |
 | 2026-12-02 | Milestone 01 | Hoàn thành Rust Workspace 4 crates và Domain Models + DAG Validation trong `autoflow-core` (12/12 unit tests pass). |
+| 2026-12-02 | Milestone 02 | Hoàn thành `NodeExecutor`/`NodeResolver`, `NodeRegistry` và 5 MVP Nodes trong `autoflow-nodes` (33/33 tests toàn workspace pass). |

@@ -4,8 +4,9 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use crate::error::{ValidationError, ValidationErrorCode, ValidationIssue};
 use crate::model::{MANUAL_TRIGGER_TYPE, Workflow, WorkflowEdge, WorkflowNode};
+use crate::node::NodeResolver;
 
-/// Validates the graph structure of a [`Workflow`] without requiring a `NodeResolver`.
+/// Validates the graph structure of a [`Workflow`] without requiring a [`NodeResolver`].
 ///
 /// Checks performed:
 /// 1. Workflow must contain at least one node.
@@ -15,24 +16,101 @@ use crate::model::{MANUAL_TRIGGER_TYPE, Workflow, WorkflowEdge, WorkflowNode};
 /// 5. All non-trigger root nodes (`in_degree == 0`) are flagged as orphan roots.
 /// 6. Graph must be acyclic (verified with Kahn's algorithm).
 pub fn validate_workflow_structure(workflow: &Workflow) -> Result<(), ValidationError> {
-    if workflow.nodes.is_empty() {
-        return Err(ValidationError::new(vec![ValidationIssue::new(
-            ValidationErrorCode::EmptyWorkflow,
-            None::<String>,
-            "workflow must contain at least one node",
-        )]));
-    }
-
     let mut issues = Vec::new();
-    let node_map = collect_unique_nodes(&workflow.nodes, &mut issues);
-    let valid_edges = collect_valid_edges(&workflow.edges, &node_map, &mut issues);
-
-    check_trigger_and_dag(&node_map, &valid_edges, &mut issues);
+    let (node_map, valid_edges) = validate_structure_into(workflow, &mut issues);
+    let _ = (node_map, valid_edges);
 
     if issues.is_empty() {
         Ok(())
     } else {
         Err(ValidationError::new(issues))
+    }
+}
+
+/// Validates both the DAG structure of a [`Workflow`] and every node's type, configuration,
+/// and outgoing edge handles against the provided [`NodeResolver`].
+pub fn validate_workflow_with_resolver(
+    workflow: &Workflow,
+    resolver: &dyn NodeResolver,
+) -> Result<(), ValidationError> {
+    let mut issues = Vec::new();
+    let (node_map, valid_edges) = validate_structure_into(workflow, &mut issues);
+
+    validate_nodes_and_handles(&node_map, &valid_edges, resolver, &mut issues);
+
+    if issues.is_empty() {
+        Ok(())
+    } else {
+        Err(ValidationError::new(issues))
+    }
+}
+
+fn validate_structure_into<'a>(
+    workflow: &'a Workflow,
+    issues: &mut Vec<ValidationIssue>,
+) -> (HashMap<&'a str, &'a WorkflowNode>, Vec<&'a WorkflowEdge>) {
+    if workflow.nodes.is_empty() {
+        issues.push(ValidationIssue::new(
+            ValidationErrorCode::EmptyWorkflow,
+            None::<String>,
+            "workflow must contain at least one node",
+        ));
+        return (HashMap::new(), Vec::new());
+    }
+
+    let node_map = collect_unique_nodes(&workflow.nodes, issues);
+    let valid_edges = collect_valid_edges(&workflow.edges, &node_map, issues);
+
+    check_trigger_and_dag(&node_map, &valid_edges, issues);
+    (node_map, valid_edges)
+}
+
+fn validate_nodes_and_handles(
+    node_map: &HashMap<&str, &WorkflowNode>,
+    valid_edges: &[&WorkflowEdge],
+    resolver: &dyn NodeResolver,
+    issues: &mut Vec<ValidationIssue>,
+) {
+    // Cache resolved metadata per node_type to avoid repeated allocations while checking edges.
+    let mut ports_by_node: HashMap<&str, Vec<String>> = HashMap::with_capacity(node_map.len());
+
+    for (&id, &node) in node_map {
+        let Some(executor) = resolver.get(&node.node_type) else {
+            issues.push(ValidationIssue::new(
+                ValidationErrorCode::UnknownNodeType,
+                Some(id),
+                format!("unknown node type '{}'", node.node_type),
+            ));
+            continue;
+        };
+
+        if let Err(err) = executor.validate_config(&node.config) {
+            issues.push(ValidationIssue::new(
+                ValidationErrorCode::InvalidNodeConfig,
+                Some(id),
+                err.to_string(),
+            ));
+        }
+
+        ports_by_node.insert(id, executor.metadata().output_ports);
+    }
+
+    for edge in valid_edges {
+        if let Some(ports) = ports_by_node.get(edge.source_node_id.as_str())
+            && !ports.iter().any(|p| p == &edge.source_handle)
+        {
+            issues.push(ValidationIssue::new(
+                ValidationErrorCode::InvalidSourceHandle,
+                Some(edge.source_node_id.as_str()),
+                format!(
+                    "edge '{}' uses invalid source_handle '{}' for node '{}' (allowed: {})",
+                    edge.id,
+                    edge.source_handle,
+                    edge.source_node_id,
+                    ports.join(", ")
+                ),
+            ));
+        }
     }
 }
 
@@ -373,5 +451,126 @@ mod tests {
         let err = validate_workflow_structure(&wf).unwrap_err();
         assert!(has_code(&err, ValidationErrorCode::TriggerHasIncomingEdge));
         assert!(has_code(&err, ValidationErrorCode::OrphanRootNode));
+    }
+
+    mod resolver_tests {
+        use std::sync::Arc;
+
+        use async_trait::async_trait;
+        use serde_json::Value;
+
+        use super::*;
+        use crate::node::{
+            NodeContext, NodeError, NodeExecutor, NodeInput, NodeMetadata, NodeOutput,
+        };
+
+        struct StubExecutor {
+            node_type: &'static str,
+            ports: Vec<&'static str>,
+            require_message: bool,
+        }
+
+        #[async_trait]
+        impl NodeExecutor for StubExecutor {
+            fn metadata(&self) -> NodeMetadata {
+                NodeMetadata {
+                    node_type: self.node_type.to_string(),
+                    display_name: self.node_type.to_string(),
+                    description: String::new(),
+                    category: "test".to_string(),
+                    output_ports: self.ports.iter().map(|p| (*p).to_string()).collect(),
+                    config_schema: json!({}),
+                }
+            }
+
+            fn validate_config(&self, config: &Value) -> Result<(), NodeError> {
+                if self.require_message
+                    && config
+                        .get("message")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .is_empty()
+                {
+                    return Err(NodeError::InvalidConfig("missing message".to_string()));
+                }
+                Ok(())
+            }
+
+            async fn execute(
+                &self,
+                _ctx: NodeContext,
+                input: NodeInput,
+            ) -> Result<NodeOutput, NodeError> {
+                Ok(NodeOutput::default_port(input.data))
+            }
+        }
+
+        struct StubResolver;
+
+        impl NodeResolver for StubResolver {
+            fn get(&self, node_type: &str) -> Option<Arc<dyn NodeExecutor>> {
+                match node_type {
+                    "manual_trigger" => Some(Arc::new(StubExecutor {
+                        node_type: "manual_trigger",
+                        ports: vec!["default"],
+                        require_message: false,
+                    })),
+                    "condition" => Some(Arc::new(StubExecutor {
+                        node_type: "condition",
+                        ports: vec!["true", "false"],
+                        require_message: false,
+                    })),
+                    "log" => Some(Arc::new(StubExecutor {
+                        node_type: "log",
+                        ports: vec!["default"],
+                        require_message: true,
+                    })),
+                    _ => None,
+                }
+            }
+
+            fn list_metadata(&self) -> Vec<NodeMetadata> {
+                Vec::new()
+            }
+        }
+
+        #[test]
+        fn resolver_validation_accepts_valid_workflow() {
+            let wf = workflow(
+                vec![
+                    node("t1", "manual_trigger"),
+                    node("c1", "condition"),
+                    WorkflowNode::new("l1", "log", "Log", json!({ "message": "ok" })),
+                ],
+                vec![
+                    WorkflowEdge::new("e1", "t1", "c1"),
+                    WorkflowEdge::new("e2", "c1", "l1").with_source_handle("true"),
+                ],
+            );
+
+            assert!(validate_workflow_with_resolver(&wf, &StubResolver).is_ok());
+        }
+
+        #[test]
+        fn resolver_validation_reports_unknown_type_invalid_config_and_bad_handle() {
+            let wf = workflow(
+                vec![
+                    node("t1", "manual_trigger"),
+                    node("c1", "condition"),
+                    node("l1", "log"), // missing message
+                    node("x1", "nonexistent"),
+                ],
+                vec![
+                    WorkflowEdge::new("e1", "t1", "c1"),
+                    WorkflowEdge::new("e2", "c1", "l1").with_source_handle("maybe"),
+                    WorkflowEdge::new("e3", "c1", "x1").with_source_handle("false"),
+                ],
+            );
+
+            let err = validate_workflow_with_resolver(&wf, &StubResolver).unwrap_err();
+            assert!(has_code(&err, ValidationErrorCode::UnknownNodeType));
+            assert!(has_code(&err, ValidationErrorCode::InvalidNodeConfig));
+            assert!(has_code(&err, ValidationErrorCode::InvalidSourceHandle));
+        }
     }
 }
