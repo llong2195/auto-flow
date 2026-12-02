@@ -2,7 +2,7 @@
 
 Tài liệu này được thiết kế để bạn học Rust trực tiếp thông qua ngữ cảnh thực tế của AutoFlow, không phải giáo trình lý thuyết chung chung.
 
-> **Trạng thái hiện tại**: Đã hoàn thành **Milestone 01 & 02**. Các khái niệm về Workspace, Domain Models, Error Handling, Borrowing, Serde, Traits, Trait Objects (`dyn`), Smart Pointers (`Box`/`Arc`), `async/await` và `tokio::select!` + `CancellationToken` đã chuyển sang **`[ĐÃ TRIỂN KHAI]`** kèm liên kết tới code thực tế; `JoinSet`, `Mutex`/`RwLock` và Channels (`mpsc`/`broadcast`) đang ở trạng thái **`[DỰ KIẾN]`** cho Milestone 03–06.
+> **Trạng thái hiện tại**: Đã hoàn thành **Milestones 01–03**. Toàn bộ phần lõi `autoflow-core` và `autoflow-nodes` đã triển khai: Ownership (`async move`), `JoinSet`, `tokio::sync::mpsc`, `CancellationToken` (parent/child) đã chuyển sang **`[ĐÃ TRIỂN KHAI]`**. Các khái niệm tầng Application & Persistence (`anyhow`, `Mutex`/`RwLock` trong `AppState`, `tokio::spawn`, `broadcast` SSE) đang ở trạng thái **`[DỰ KIẾN]`** cho Milestones 04–06.
 
 ---
 
@@ -10,19 +10,19 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
 
 | Khái niệm | Trạng thái | Milestone áp dụng |
 | :--- | :--- | :--- |
-| Cargo Workspace, Module & Crate | `[ĐÃ TRIỂN KHAI]` | Milestone 01, 02 |
-| Struct, Enum & Pattern Matching | `[ĐÃ TRIỂN KHAI]` | Milestone 01, 02 |
-| Borrowing & Lifetime elision | `[ĐÃ TRIỂN KHAI]` | Milestone 01, 02 |
-| Error Handling (`Result`, `Option`, `thiserror`) | `[ĐÃ TRIỂN KHAI]` (`anyhow` dự kiến ở M4) | Milestone 01, 02, 04 |
-| Serialization với Serde | `[ĐÃ TRIỂN KHAI]` | Milestone 01, 02 (tiếp tục M4) |
-| Traits & Trait Objects (`dyn NodeExecutor`) | `[ĐÃ TRIỂN KHAI]` | Milestone 02 (tiếp tục M3) |
-| Smart Pointers (`Box` via `async_trait`, `Arc`) | `[ĐÃ TRIỂN KHAI]` (`Mutex`/`RwLock` ở M4) | Milestone 02, 03, 04 |
-| Async/Await, `tokio::select!`, `CancellationToken` | `[ĐÃ TRIỂN KHAI]` (`JoinSet` & Channels ở M3–M6) | Milestone 02, 03, 04, 06 |
-| Ownership (cho `JoinSet::spawn` & Channels) | `[DỰ KIẾN]` | Milestone 03, 04, 06 |
+| Cargo Workspace, Module & Crate | `[ĐÃ TRIỂN KHAI]` | Milestone 01, 02, 03 |
+| Struct, Enum & Pattern Matching | `[ĐÃ TRIỂN KHAI]` | Milestone 01, 02, 03 |
+| Ownership, Borrowing & Lifetime | `[ĐÃ TRIỂN KHAI]` | Milestone 01, 02, 03 |
+| Error Handling (`Result`, `Option`, `thiserror`) | `[ĐÃ TRIỂN KHAI]` (`anyhow` dự kiến ở M4) | Milestone 01–04 |
+| Serialization với Serde | `[ĐÃ TRIỂN KHAI]` | Milestone 01–03 (tiếp tục M4) |
+| Traits & Trait Objects (`dyn NodeExecutor`, `dyn NodeResolver`) | `[ĐÃ TRIỂN KHAI]` | Milestone 02, 03 |
+| Smart Pointers (`Box` via `async_trait`, `Arc`) | `[ĐÃ TRIỂN KHAI]` (`Mutex`/`RwLock` ở M4) | Milestone 02–04 |
+| Async/Await, `JoinSet`, `select!`, `CancellationToken` | `[ĐÃ TRIỂN KHAI]` (`tokio::spawn` ở M4) | Milestone 02–04 |
+| Channels (`mpsc` đã có ở M3; `broadcast` ở M4/M6) | `[ĐÃ TRIỂN KHAI - M3: mpsc]` | Milestone 03, 04, 06 |
 
 ---
 
-## 1. Ownership (Quyền sở hữu) `[DỰ KIẾN]`
+## 1. Ownership (Quyền sở hữu) `[ĐÃ TRIỂN KHAI - M3]`
 
 - **Khái niệm**: Mỗi giá trị trong Rust có đúng một biến làm chủ sở hữu (*owner*) tại một thời điểm. Khi owner ra khỏi scope, giá trị tự động được giải phóng (*drop*).
 - **Vấn đề giải quyết**: Quản lý bộ nhớ an toàn không cần Garbage Collector (GC) và tránh lỗi *double-free* hay *use-after-free*.
@@ -34,7 +34,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
   let input = NodeInput { data: payload, upstream_outputs: Default::default() };
   // Không thể dùng lại biến `payload` ở đây vì đã bị move
   ```
-- **Dự kiến xuất hiện ở đâu trong AutoFlow**: Truyền `Workflow` từ `autoflow-storage` sang `ExecutionEngine`, chuyển `NodeOutput.data` vào bảng `outputs` và truyền `NodeContext` vào background task `JoinSet::spawn`.
+- **Vị trí thực tế trong AutoFlow (M3)**: Di chuyển `executor`, `ctx`, `input`, `owned_node_id` vào closure `async move` của `join_set.spawn(...)` trong [engine.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/engine.rs), và chuyển ownership `ExecutionEvent` vào `event_tx.send(event)`.
 - **Những điểm cần chú ý**: Khi spawn task bằng Tokio (`JoinSet::spawn` hoặc `tokio::spawn`), task có thể sống lâu hơn hàm gọi nó, nên dữ liệu truyền vào phải là *owned* (hoặc bọc `Arc`), không được truyền reference mượn tạm từ stack.
 
 ---
@@ -242,7 +242,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
 
 ---
 
-## 13. Concurrency (`tokio::spawn`, `JoinSet`, `select!`, `CancellationToken`) `[ĐÃ TRIỂN KHAI - M2: select!/CancellationToken; M3: JoinSet]`
+## 13. Concurrency (`tokio::spawn`, `JoinSet`, `select!`, `CancellationToken`) `[ĐÃ TRIỂN KHAI - M2/M3]`
 
 - **Khái niệm**: Chạy nhiều tác vụ đan xen/song song trong một tiến trình. `JoinSet` quản lý một tập các task động sinh ra trong runtime và thu hoạch kết quả khi từng task xong. `tokio::select!` đua nhiều `Future` và phản ứng với nhánh hoàn thành trước.
 - **Vấn đề giải quyết**: Cho phép các nhánh độc lập trong DAG chạy song song và cho phép hủy tức thời mọi node đang chạy.
@@ -256,12 +256,12 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
       _ = cancel_token.cancelled() => { join_set.abort_all(); }
   }
   ```
-- **Vị trí thực tế & dự kiến trong AutoFlow**: `tokio::select!` + `CancellationToken` đã triển khai trong [delay.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/nodes/delay.rs) và [http_request.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/nodes/http_request.rs) (M2). `JoinSet` sẽ triển khai trong `autoflow-core/src/engine.rs` (M3) và `tokio::spawn` background runner trong `autoflow-server` (M4).
+- **Vị trí thực tế & dự kiến trong AutoFlow**: `JoinSet`, `tokio::select!`, `child_token()` và `tokio::time::timeout` đã triển khai trong [engine.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/engine.rs) (M3), cùng `tokio::select!` trong [delay.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/nodes/delay.rs) và [http_request.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-nodes/src/nodes/http_request.rs) (M2). `tokio::spawn` background runner sẽ triển khai ở `autoflow-server` (M4).
 - **Những điểm cần chú ý**: Chú ý xử lý `JoinError` (khi task panic hoặc bị abort) khi đọc kết quả từ `JoinSet::join_next()`.
 
 ---
 
-## 14. Channels (`mpsc`, `broadcast`) `[DỰ KIẾN]`
+## 14. Channels (`mpsc`, `broadcast`) `[ĐÃ TRIỂN KHAI - M3: mpsc; M4/M6: broadcast]`
 
 - **Khái niệm**: Cơ chế giao tiếp truyền thông điệp giữa các tác vụ bất đồng bộ thay vì chia sẻ bộ nhớ phức tạp ("Do not communicate by sharing memory; share memory by communicating"):
   - `tokio::sync::mpsc`: Nhiều người gửi, một người nhận (*Multi-Producer, Single-Consumer*).
@@ -275,7 +275,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
   let (tx, mut rx) = tokio::sync::mpsc::channel::<ExecutionEvent>(128);
   // Engine gọi `tx.send(event).await`; Consumer đọc `while let Some(ev) = rx.recv().await`
   ```
-- **Dự kiến xuất hiện ở đâu trong AutoFlow**: `ExecutionEngine` (Milestone 03), Event Consumer & SSE endpoint (Milestone 04 & 06).
+- **Vị trí thực tế & dự kiến trong AutoFlow**: `tokio::sync::mpsc::Sender<ExecutionEvent>` đã triển khai trong [engine.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/engine.rs) và [engine_tests.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/tests/engine_tests.rs) (M3). Event Consumer & `broadcast` cho SSE sẽ triển khai tại `autoflow-server` (M4 & M6).
 - **Những điểm cần chú ý**: `broadcast` yêu cầu kiểu event implement `Clone` và có buffer giới hạn; cần xử lý `RecvError::Lagged` và replay từ SQLite để SSE client không mất sự kiện.
 
 ---

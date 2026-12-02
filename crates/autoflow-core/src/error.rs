@@ -106,3 +106,17 @@ pub enum DomainError {
     #[error("{entity} not found: {id}")]
     NotFound { entity: &'static str, id: String },
 }
+
+/// Errors returned by [`crate::engine::ExecutionEngine`] when an execution cannot start
+/// or loses its event consumer channel.
+#[derive(Debug, Error)]
+pub enum EngineError {
+    #[error(transparent)]
+    Validation(#[from] ValidationError),
+
+    #[error("no executor registered for node type '{0}'")]
+    ExecutorNotFound(String),
+
+    #[error("execution event channel closed unexpectedly")]
+    EventChannelClosed,
+}

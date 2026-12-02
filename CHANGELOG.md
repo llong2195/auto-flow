@@ -9,6 +9,10 @@ Tất cả các thay đổi quan trọng của dự án **AutoFlow** sẽ đư�
 ## [Unreleased]
 
 ### Added
+- **Milestone 03 — DAG Execution Engine**:
+  - Triển khai [engine.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/engine.rs) (`ExecutionEngine`, `ExecutionSummary`) điều phối DAG bất đồng bộ bằng `tokio::task::JoinSet`, hỗ trợ thực thi song song các nhánh độc lập, rẽ nhánh + lan truyền `Skipped`, truyền dữ liệu đơn/fan-in, Fail-Fast, hủy qua `CancellationToken` và phát `ExecutionEvent` có `event_seq` qua `mpsc`.
+  - Bổ sung `EngineError` trong [error.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/error.rs).
+  - Bổ sung 6 integration tests trong [engine_tests.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/tests/engine_tests.rs) (bao gồm `Barrier` xác minh chạy song song thực sự, diamond merge, fail-fast và external cancel).
 - **Milestone 02 — Node Runtime & Registry**:
   - Định nghĩa Node Contracts (`NodeExecutor`, `NodeResolver`, `NodeMetadata`, `NodeInput`, `NodeOutput`, `NodeContext`, `NodeError`) trong [node.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/node.rs).
   - Bổ sung `validate_workflow_with_resolver` trong [validation.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/validation.rs) để kiểm tra `node_type`, `validate_config` và `source_handle`.

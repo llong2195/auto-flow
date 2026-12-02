@@ -2,7 +2,7 @@
 
 Tài liệu này là bản đồ dẫn đường dành cho bạn để đọc, hiểu và học Rust từ source code thực tế của AutoFlow.
 
-> **Trạng thái hiện tại**: Đã hoàn thành **Milestone 01** (`autoflow-core` models/validation) và **Milestone 02** (`autoflow-core::node` + `autoflow-nodes`). Các Milestone 03–06 vẫn ở trạng thái khung kế hoạch. Sau mỗi Milestone tiếp theo, AI sẽ tiếp tục cập nhật hướng dẫn đọc code chi tiết vào tài liệu này.
+> **Trạng thái hiện tại**: Đã hoàn thành **Milestones 01–03** (`autoflow-core` đầy đủ cả Models, Validation, Node Contracts, `ExecutionEngine`; và `autoflow-nodes`). Các Milestone 04–06 vẫn ở trạng thái khung kế hoạch. Sau mỗi Milestone tiếp theo, AI sẽ tiếp tục cập nhật hướng dẫn đọc code chi tiết vào tài liệu này.
 
 ---
 
@@ -80,16 +80,30 @@ Tài liệu này là bản đồ dẫn đường dành cho bạn để đọc, h
 
 ---
 
-## Milestone 03: DAG Execution Engine `[CHƯA TRIỂN KHAI]`
+## Milestone 03: DAG Execution Engine `[ĐÃ TRIỂN KHAI]`
 
-- **Mục tiêu đọc hiểu**: Hiểu trái tim bất đồng bộ của AutoFlow — cách `ExecutionEngine` điều phối chạy song song các node sẵn sàng, rẽ nhánh `condition`, truyền dữ liệu và xử lý lỗi/hủy.
-- **Danh sách file dự kiến**:
-  1. `crates/autoflow-core/src/engine.rs` (hoặc `engine/` submodules)
-  2. Integration tests của `ExecutionEngine` dùng mock/fake `NodeExecutor`
-- **Các điểm trọng tâm sẽ được AI giải thích sau M3**:
-  - Ownership khi chuyển `NodeContext`, `NodeInput` và `Arc<dyn NodeExecutor>` vào `JoinSet::spawn`.
-  - Cách giữ ranh giới sạch: Engine chỉ đẩy `ExecutionEvent` qua `mpsc::Sender` mà không chạm tới DB hay HTTP.
-  - Luồng Fail-Fast và lan truyền trạng thái `Skipped` trên nhánh chết.
+- **Mục tiêu đọc hiểu**: Hiểu trái tim bất đồng bộ của AutoFlow — cách `ExecutionEngine` dùng `JoinSet`, Kahn's ready-queue, `CancellationToken` cha/con và `mpsc` channel để điều phối toàn bộ DAG thuần túy trong bộ nhớ.
+
+### Thứ tự đọc file khuyến nghị
+1. [crates/autoflow-core/src/error.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/error.rs) — `EngineError` (tách riêng lỗi trước/ngoài runtime như `Validation`, `EventChannelClosed` với lỗi thực thi của từng Node).
+2. [crates/autoflow-core/src/engine.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/engine.rs) — Đọc theo thứ tự từ trên xuống dưới:
+   - `ExecutionEngine::execute` (validate $\rightarrow$ khởi tạo `ExecutionRuntime` $\rightarrow$ `runtime.run`).
+   - `ExecutionRuntime::run` (vòng lặp `tokio::select!` giữa `external_cancel.cancelled()` và `join_set.join_next()`).
+   - `on_node_completed` + `propagate_skips_and_find_ready` (phân giải cạnh `Activated`/`Deactivated` và lan truyền `Skipped`).
+   - `spawn_node` + `build_node_input` (chuẩn bị dữ liệu 1 cha / nhiều cha fan-in và spawn vào `JoinSet`).
+   - `drain_inflight_tasks` + `cancel_remaining_nodes` (dọn sạch các task đang chạy khi bị fail-fast hoặc cancel).
+3. [crates/autoflow-core/tests/engine_tests.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/tests/engine_tests.rs) — 6 integration tests với các fake nodes (`BarrierNode` chứng minh chạy song song thực sự, `BranchNode`, `FailNode`, `SlowCancellableNode`).
+
+### Giải thích chi tiết cho người đọc code
+- **Ownership & `async move` khi spawn vào `JoinSet`**:
+  - Mỗi task trong `JoinSet::spawn` có thể chạy độc lập trên các worker thread khác nhau của Tokio, do đó closure `async move` bắt buộc phải sở hữu dữ liệu (`'static`): `executor` (`Arc<dyn NodeExecutor>` được clone rẻ), `ctx` (`NodeContext`), `input` (`NodeInput`), và `owned_node_id` (`String`).
+  - Bảng `ExecutionRuntime` không bị chia sẻ qua `Mutex` giữa các task; thay vào đó, mỗi task chỉ trả về `(node_id, Result<NodeOutput, NodeError>)` khi xong, và duy nhất vòng lặp chính trong `run()` cập nhật `node_statuses`, `outputs`, `edge_states` và phát `ExecutionEvent` tuần tự! Cách thiết kế **single-owner event loop** này loại bỏ hoàn toàn race condition.
+- **Tách biệt External Cancel và Fail-Fast bằng `child_token()`**:
+  - `active_cancel = external_cancel.child_token()`.
+  - Khi user hủy từ bên ngoài (`external_cancel.cancel()`), cả hai token cùng bật.
+  - Khi một node lỗi (`first_error`), Engine chỉ gọi `active_cancel.cancel()` để dừng các nhánh song song khác mà **không** làm `external_cancel.is_cancelled()` trở thành `true`. Nhờ đó lúc kết thúc, Engine biết chính xác phải trả `ExecutionStatus::Failed` chứ không nhầm thành `Cancelled`.
+- **Ranh giới sạch với DB/HTTP**:
+  - `ExecutionEngine` chỉ gọi `event_tx.send(event).await`. Ở Milestone 04, `autoflow-server` sẽ lắng nghe đầu `mpsc::Receiver` để ghi xuống SQLite và broadcast lên SSE.
 
 ---
 
