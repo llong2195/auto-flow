@@ -15,6 +15,9 @@ interface ExecutionPanelProps {
 export function ExecutionPanel({ onEnsureSaved }: ExecutionPanelProps) {
   const activeWorkflowId = useEditorStore((s) => s.activeWorkflowId);
   const activeExecutionId = useEditorStore((s) => s.activeExecutionId);
+  const liveExecutionStatus = useEditorStore((s) => s.liveExecutionStatus);
+  const liveEvents = useEditorStore((s) => s.liveEvents);
+  const sseConnected = useEditorStore((s) => s.sseConnected);
   const setActiveExecutionId = useEditorStore((s) => s.setActiveExecutionId);
   const setValidationIssues = useEditorStore((s) => s.setValidationIssues);
 
@@ -66,8 +69,9 @@ export function ExecutionPanel({ onEnsureSaved }: ExecutionPanelProps) {
   };
 
   const detail = detailQuery.data;
+  const effectiveStatus = liveExecutionStatus ?? detail?.status ?? null;
   const isRunning =
-    detail?.status === "pending" || detail?.status === "running";
+    effectiveStatus === "pending" || effectiveStatus === "running";
 
   return (
     <div className="execution-panel">
@@ -101,10 +105,32 @@ export function ExecutionPanel({ onEnsureSaved }: ExecutionPanelProps) {
               ■ Cancel
             </button>
           )}
+
+          {sseConnected && <span className="live-dot">SSE Live</span>}
         </div>
 
         {execError && <div className="alert alert-error">{execError}</div>}
       </div>
+
+      {liveEvents.length > 0 && (
+        <div className="exec-section">
+          <div className="section-header">
+            <h3>Live Event Timeline</h3>
+            <span className="muted-xs">{liveEvents.length} events</span>
+          </div>
+          <ul className="event-timeline">
+            {liveEvents.map((ev) => (
+              <li key={ev.event_seq} className="event-item">
+                <span className="event-seq">#{ev.event_seq}</span>
+                <span className="event-name">{ev.event_type}</span>
+                {ev.node_id && (
+                  <span className="muted-xs">({ev.node_id})</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="exec-section">
         <div className="section-header">

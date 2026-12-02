@@ -71,4 +71,15 @@ impl AppState {
             .get(&execution_id)
             .cloned()
     }
+
+    pub(crate) fn subscribe_events(
+        &self,
+        execution_id: Uuid,
+    ) -> Option<broadcast::Receiver<ExecutionEvent>> {
+        self.event_channels
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&execution_id)
+            .map(|tx| tx.subscribe())
+    }
 }

@@ -1,5 +1,6 @@
 //! Axum router composition for REST API routes.
 
+pub mod events;
 pub mod executions;
 pub mod health;
 pub mod nodes;
@@ -50,6 +51,10 @@ pub fn build_router(state: AppState) -> Router {
         .route(
             "/api/executions/{id}/cancel",
             post(executions::cancel_execution),
+        )
+        .route(
+            "/api/executions/{id}/events",
+            get(events::stream_execution_events),
         )
         .layer(cors)
         .with_state(state)

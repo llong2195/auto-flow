@@ -6,9 +6,14 @@ Tất cả các thay đổi quan trọng của dự án **AutoFlow** sẽ đư�
 
 ---
 
-## [Unreleased]
+## [0.1.0] - 2026-12-02
 
 ### Added
+- **Milestone 06 — Realtime Integration & Finalization**:
+  - Triển khai SSE endpoint `GET /api/executions/{id}/events` ([events.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/routes/events.rs)) kết hợp subscribe-before-replay, `tokio::sync::broadcast`, khử trùng lặp theo `event_seq`, catch-up khi lag/close và tự đóng stream tại terminal event.
+  - Bổ sung 5 integration tests SSE & E2E 5-Node ([sse_tests.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/tests/sse_tests.rs)) bao gồm chạy live, replay sau khi hoàn thành, hủy ngang và HTTP fail.
+  - Triển khai hook [useExecutionEvents.ts](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/hooks/useExecutionEvents.ts) dùng `EventSource`, cập nhật live node status & event timeline trên `CustomNode` và `ExecutionPanel` (loại bỏ polling tạm của M5).
+  - Hoàn thiện tài liệu tổng kết (`README.md`, `PROJECT-STATUS.md`, `CODE-WALKTHROUGH.md`, `RUST-CONCEPTS.md`).
 - **Milestone 05 — React Workflow Editor**:
   - Khởi tạo ứng dụng `frontend/` với Vite, React, TypeScript, `@xyflow/react` (React Flow v12), Zustand và TanStack Query, cấu hình proxy `/api` tại [vite.config.ts](file:///home/llong2195/Desktop/dev/auto-flow/frontend/vite.config.ts).
   - Tạo [autoflow.ts](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/types/autoflow.ts), [flowAdapter.ts](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/utils/flowAdapter.ts), REST client ([client.ts](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/api/client.ts)), query hooks ([hooks.ts](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/api/hooks.ts)) và [editorStore.ts](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/store/editorStore.ts).

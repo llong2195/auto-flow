@@ -10,6 +10,7 @@ export function CustomNode({
 }: NodeProps<Node<FlowNodeData>>) {
   const { data: catalog } = useNodeCatalog();
   const validationIssues = useEditorStore((s) => s.validationIssues);
+  const liveStatus = useEditorStore((s) => s.liveNodeStatuses[id]);
 
   const meta = catalog ? buildCatalogLookup(catalog)[data.nodeType] : undefined;
   const category = meta?.category ?? "utility";
@@ -20,7 +21,7 @@ export function CustomNode({
     <div
       className={`af-node category-${category} ${selected ? "selected" : ""} ${
         nodeIssues.length > 0 ? "has-error" : ""
-      }`}
+      } ${liveStatus ? `exec-${liveStatus}` : ""}`}
     >
       {category !== "trigger" && (
         <Handle
@@ -33,14 +34,21 @@ export function CustomNode({
 
       <div className="af-node-header">
         <span className="af-node-type">{data.nodeType}</span>
-        {nodeIssues.length > 0 && (
-          <span
-            className="af-node-err-dot"
-            title={nodeIssues.map((i) => i.message).join("; ")}
-          >
-            !
-          </span>
-        )}
+        <div className="af-node-badges">
+          {liveStatus && (
+            <span className={`status-pill status-${liveStatus}`}>
+              {liveStatus === "running" ? "⟳ running" : liveStatus}
+            </span>
+          )}
+          {nodeIssues.length > 0 && (
+            <span
+              className="af-node-err-dot"
+              title={nodeIssues.map((i) => i.message).join("; ")}
+            >
+              !
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="af-node-label">{data.label}</div>

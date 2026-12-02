@@ -2,7 +2,7 @@
 
 Tài liệu này là bản đồ dẫn đường dành cho bạn để đọc, hiểu và học Rust từ source code thực tế của AutoFlow.
 
-> **Trạng thái hiện tại**: Đã hoàn thành **Milestones 01–05** (toàn bộ Backend Rust và React Workflow Editor `frontend/`). Còn lại **Milestone 06** (SSE realtime streaming & finalization).
+> **Trạng thái hiện tại**: Đã hoàn thành toàn bộ **6/6 Milestones** của AutoFlow MVP (Rust Backend + React Frontend + SSE Realtime). Dưới đây là bản đồ đọc toàn bộ codebase từ Domain cốt lõi đến Giao diện.
 
 ---
 
@@ -155,13 +155,24 @@ Tài liệu này là bản đồ dẫn đường dành cho bạn để đọc, h
 
 ---
 
-## Milestone 06: Realtime Integration và Finalization `[CHƯA TRIỂN KHAI]`
+## Milestone 06: Realtime Integration và Finalization `[ĐÃ TRIỂN KHAI]`
 
-- **Mục tiêu đọc hiểu**: Hiểu cơ chế kết hợp replay lịch sử DB + `tokio::sync::broadcast` để xây dựng SSE đáng tin cậy từ Backend lên React Flow UI.
-- **Danh sách file dự kiến**:
-  1. `crates/autoflow-server/src/routes/events.rs` (SSE handler)
-  2. `frontend/src/hooks/useExecutionEvents.ts` (`EventSource` hook)
-  3. End-to-end tests và tài liệu hoàn thiện
-- **Các điểm trọng tâm sẽ được AI giải thích sau M6**:
-  - Xử lý race condition khi client mở SSE trễ hơn thời điểm execution bắt đầu.
-  - Khử trùng lặp event theo `event_seq` và đóng stream sạch sẽ tại terminal states.
+- **Mục tiêu đọc hiểu**: Hiểu cơ chế kết hợp `tokio::sync::broadcast` + DB Replay để stream SSE đáng tin cậy từ Rust Backend lên React Flow UI mà không mất hay lặp sự kiện.
+
+### Thứ tự đọc file khuyến nghị
+1. [crates/autoflow-server/src/state.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/state.rs) & [runner.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/runner.rs) — Xem cách `subscribe_events` lấy `broadcast::Receiver` từ `event_channels`, và Event Consumer đẩy sự kiện vào `broadcast_tx` ngay sau khi persist SQLite.
+2. [crates/autoflow-server/src/routes/events.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/routes/events.rs) — Trái tim SSE: `stream_execution_events`, `SseStreamState`, `next_sse_event` (`stream::unfold`), `load_missed_events_from_db`.
+3. [crates/autoflow-server/tests/sse_tests.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/tests/sse_tests.rs) — 5 integration tests kiểm chứng live stream, replay sau khi hoàn thành, E2E 5-Node, live cancel và HTTP failure.
+4. [frontend/src/hooks/useExecutionEvents.ts](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/hooks/useExecutionEvents.ts) — `EventSource` lắng nghe 9 event types và đóng kết nối sạch sẽ khi nhận terminal event.
+5. [frontend/src/store/editorStore.ts](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/store/editorStore.ts), [CustomNode.tsx](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/components/CustomNode.tsx) và [ExecutionPanel.tsx](file:///home/llong2195/Desktop/dev/auto-flow/frontend/src/components/ExecutionPanel.tsx) — Cập nhật màu viền/badge trực tiếp trên từng Node và Live Event Timeline.
+
+### Giải thích chi tiết cho người đọc code
+- **Phân biệt `mpsc` vs `broadcast` trong AutoFlow**:
+  - `mpsc` (*Multi-Producer, Single-Consumer*): Dùng giữa `ExecutionEngine` $\rightarrow$ Event Consumer Task (`runner.rs`) vì chỉ có 1 consumer duy nhất được phép ghi tuần tự xuống SQLite.
+  - `broadcast` (*Multi-Producer, Multi-Consumer*): Dùng giữa Event Consumer Task $\rightarrow$ các kết nối SSE (`events.rs`) để nhiều client/tab trình duyệt cùng theo dõi đồng thời một Execution.
+- **Kỹ thuật "Subscribe before Replay + Deduplicate by `event_seq`"**:
+  - Handler gọi `state.subscribe_events(id)` **trước** khi query `list_events(id)` từ SQLite.
+  - Mọi sự kiện lịch sử trong DB được đẩy qua `pending_replay` trước; khi đọc tiếp từ `broadcast_rx`, các event có `event_seq <= last_sent_seq` bị bỏ qua (chống trùng lặp).
+  - Nếu `broadcast_rx.recv()` gặp `RecvError::Lagged` hoặc `RecvError::Closed`, `load_missed_events_from_db` truy vấn bù phần `event_seq > last_sent_seq` từ SQLite để bảo đảm không bao giờ mất terminal event.
+- **`stream::unfold` & `Infallible`**:
+  - `futures_util::stream::unfold` biến hàm `async fn next_sse_event(SseStreamState)` thành một async `Stream<Item = Result<Event, Infallible>>` không cần spawn thêm task phụ nào cho mỗi client; khi client ngắt kết nối, Axum drop `Stream` và `broadcast::Receiver` tự hủy theo quy tắc Ownership.

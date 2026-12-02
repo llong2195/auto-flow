@@ -114,11 +114,6 @@ export function useExecutionDetail(executionId: string | null) {
       : ["executionDetail", "none"],
     queryFn: () => fetchExecutionDetail(executionId!),
     enabled: Boolean(executionId),
-    // Temporary M5 refresh while active; replaced by SSE EventSource in Milestone 06.
-    refetchInterval: (query) => {
-      const status = query.state.data?.status;
-      return status === "pending" || status === "running" ? 1000 : false;
-    },
   });
 }
 

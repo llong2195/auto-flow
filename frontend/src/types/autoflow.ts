@@ -117,6 +117,26 @@ export interface CancelExecutionResponse {
   status: string;
 }
 
+export type ExecutionEventType =
+  | "execution_started"
+  | "node_started"
+  | "node_completed"
+  | "node_skipped"
+  | "node_failed"
+  | "node_cancelled"
+  | "execution_completed"
+  | "execution_failed"
+  | "execution_cancelled";
+
+export interface ExecutionEvent {
+  execution_id: string;
+  event_seq: number;
+  event_type: ExecutionEventType;
+  node_id: string | null;
+  payload: Record<string, unknown>;
+  created_at: string;
+}
+
 export interface ApiErrorEnvelope {
   error: {
     code: string;

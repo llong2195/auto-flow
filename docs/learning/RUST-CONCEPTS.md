@@ -2,7 +2,7 @@
 
 Tài liệu này được thiết kế để bạn học Rust trực tiếp thông qua ngữ cảnh thực tế của AutoFlow, không phải giáo trình lý thuyết chung chung.
 
-> **Trạng thái hiện tại**: Đã hoàn thành **Milestones 01–04** (toàn bộ Backend Rust). Toàn bộ các nhóm khái niệm Rust cốt lõi của Backend — bao gồm `Generics` (Axum extractors), `Mutex`, `anyhow`, `#[tokio::main]`, `tokio::spawn` và `broadcast` hub — đã chuyển sang **`[ĐÃ TRIỂN KHAI]`** kèm liên kết tới file thật; phần SSE stream (`axum::response::Sse`) sẽ hoàn thiện ở Milestone 06.
+> **Trạng thái hiện tại**: Đã hoàn thành toàn bộ **Milestones 01–06** (AutoFlow MVP). Tất cả 17 khái niệm Rust cốt lõi của dự án đều đã chuyển sang **`[ĐÃ TRIỂN KHAI]`** kèm liên kết trực tiếp tới source code thực tế trong `crates/`.
 
 ---
 
@@ -10,15 +10,15 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
 
 | Khái niệm | Trạng thái | Milestone áp dụng |
 | :--- | :--- | :--- |
-| Cargo Workspace, Module & Crate | `[ĐÃ TRIỂN KHAI]` | Milestone 01–04 |
-| Struct, Enum & Pattern Matching | `[ĐÃ TRIỂN KHAI]` | Milestone 01–04 |
-| Ownership, Borrowing & Lifetime | `[ĐÃ TRIỂN KHAI]` | Milestone 01–04 |
-| Error Handling (`Result`, `Option`, `thiserror`, `anyhow`) | `[ĐÃ TRIỂN KHAI]` | Milestone 01–04 |
-| Serialization với Serde | `[ĐÃ TRIỂN KHAI]` | Milestone 01–04 |
-| Traits, Generics & Trait Objects (`dyn`) | `[ĐÃ TRIỂN KHAI]` | Milestone 02–04 |
-| Smart Pointers (`Box`, `Arc`, `Mutex`) | `[ĐÃ TRIỂN KHAI]` | Milestone 02–04 |
-| Async/Await, Tokio Runtime, `JoinSet`, `tokio::spawn`, `select!` | `[ĐÃ TRIỂN KHAI]` | Milestone 02–04 |
-| Channels (`mpsc` ở M3–M4; `broadcast` hub ở M4, SSE stream ở M6) | `[ĐÃ TRIỂN KHAI - M3/M4]` | Milestone 03, 04, 06 |
+| Cargo Workspace, Module & Crate | `[ĐÃ TRIỂN KHAI]` | Milestone 01–06 |
+| Struct, Enum & Pattern Matching | `[ĐÃ TRIỂN KHAI]` | Milestone 01–06 |
+| Ownership, Borrowing & Lifetime | `[ĐÃ TRIỂN KHAI]` | Milestone 01–06 |
+| Error Handling (`Result`, `Option`, `thiserror`, `anyhow`) | `[ĐÃ TRIỂN KHAI]` | Milestone 01–06 |
+| Serialization với Serde | `[ĐÃ TRIỂN KHAI]` | Milestone 01–06 |
+| Traits, Generics & Trait Objects (`dyn`) | `[ĐÃ TRIỂN KHAI]` | Milestone 02–06 |
+| Smart Pointers (`Box`, `Arc`, `Mutex`) | `[ĐÃ TRIỂN KHAI]` | Milestone 02–06 |
+| Async/Await, Tokio Runtime, `JoinSet`, `tokio::spawn`, `select!`, Async Stream | `[ĐÃ TRIỂN KHAI]` | Milestone 02–06 |
+| Channels (`mpsc` & `broadcast` SSE) | `[ĐÃ TRIỂN KHAI]` | Milestone 03, 04, 06 |
 
 ---
 
@@ -261,7 +261,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
 
 ---
 
-## 14. Channels (`mpsc`, `broadcast`) `[ĐÃ TRIỂN KHAI - M3/M4: mpsc & broadcast hub; M6: SSE subscriber]`
+## 14. Channels (`mpsc`, `broadcast`) `[ĐÃ TRIỂN KHAI - M3/M4/M6]`
 
 - **Khái niệm**: Cơ chế giao tiếp truyền thông điệp giữa các tác vụ bất đồng bộ thay vì chia sẻ bộ nhớ phức tạp ("Do not communicate by sharing memory; share memory by communicating"):
   - `tokio::sync::mpsc`: Nhiều người gửi, một người nhận (*Multi-Producer, Single-Consumer*).
@@ -275,7 +275,7 @@ Tài liệu này được thiết kế để bạn học Rust trực tiếp thô
   let (tx, mut rx) = tokio::sync::mpsc::channel::<ExecutionEvent>(128);
   // Engine gọi `tx.send(event).await`; Consumer đọc `while let Some(ev) = rx.recv().await`
   ```
-- **Vị trí thực tế & dự kiến trong AutoFlow**: `mpsc::Sender<ExecutionEvent>` trong [engine.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/engine.rs) (M3), Event Consumer & `broadcast::Sender<ExecutionEvent>` hub trong [runner.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/runner.rs) & [state.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/state.rs) (M4). SSE endpoint đăng ký `broadcast::Receiver` sẽ hoàn thiện tại M6.
+- **Vị trí thực tế trong AutoFlow (M3–M6)**: `mpsc::Sender<ExecutionEvent>` trong [engine.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-core/src/engine.rs) (M3), Event Consumer & `broadcast::Sender<ExecutionEvent>` hub trong [runner.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/runner.rs) & [state.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/state.rs) (M4), và SSE `broadcast::Receiver` + DB replay deduplication trong [events.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/routes/events.rs) (M6).
 - **Những điểm cần chú ý**: `broadcast` yêu cầu kiểu event implement `Clone` và có buffer giới hạn; cần xử lý `RecvError::Lagged` và replay từ SQLite để SSE client không mất sự kiện.
 
 ---

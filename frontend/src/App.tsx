@@ -10,6 +10,7 @@ import { NodeInspector } from "./components/NodeInspector";
 import { NodePalette } from "./components/NodePalette";
 import { WorkflowCanvas } from "./components/WorkflowCanvas";
 import { WorkflowSidebar } from "./components/WorkflowSidebar";
+import { useExecutionEvents } from "./hooks/useExecutionEvents";
 import { useEditorStore } from "./store/editorStore";
 import {
   fromReactFlowEdges,
@@ -20,6 +21,7 @@ type RightTab = "inspector" | "execution";
 
 export function App() {
   const activeWorkflowId = useEditorStore((s) => s.activeWorkflowId);
+  const activeExecutionId = useEditorStore((s) => s.activeExecutionId);
   const workflowName = useEditorStore((s) => s.workflowName);
   const workflowDescription = useEditorStore((s) => s.workflowDescription);
   const nodes = useEditorStore((s) => s.nodes);
@@ -36,6 +38,8 @@ export function App() {
   const workflowQuery = useWorkflow(activeWorkflowId);
   const updateMut = useUpdateWorkflow();
   const validateMut = useValidateWorkflow();
+
+  useExecutionEvents(activeExecutionId, activeWorkflowId);
 
   const [rightTab, setRightTab] = useState<RightTab>("inspector");
   const [banner, setBanner] = useState<{

@@ -9,7 +9,13 @@ import {
   type NodeChange,
 } from "@xyflow/react";
 import { create } from "zustand";
-import type { ValidationIssue, Workflow } from "../types/autoflow";
+import type {
+  ExecutionEvent,
+  ExecutionStatus,
+  NodeExecutionStatus,
+  ValidationIssue,
+  Workflow,
+} from "../types/autoflow";
 import {
   defaultConfigForNode,
   type FlowNodeData,
@@ -27,6 +33,12 @@ interface EditorState {
   dirty: boolean;
   validationIssues: ValidationIssue[];
   activeExecutionId: string | null;
+
+  // Live SSE execution state (Milestone 06)
+  liveExecutionStatus: ExecutionStatus | null;
+  liveNodeStatuses: Record<string, NodeExecutionStatus>;
+  liveEvents: ExecutionEvent[];
+  sseConnected: boolean;
 
   loadWorkflow: (wf: Workflow) => void;
   resetEditor: () => void;
@@ -48,6 +60,9 @@ interface EditorState {
   setValidationIssues: (issues: ValidationIssue[]) => void;
   markClean: () => void;
   setActiveExecutionId: (executionId: string | null) => void;
+  clearLiveExecution: () => void;
+  setSseConnected: (connected: boolean) => void;
+  applyExecutionEvent: (event: ExecutionEvent) => void;
 }
 
 function nextNodeId(nodes: Node[]): string {
@@ -69,6 +84,10 @@ export const useEditorStore = create<EditorState>((set) => ({
   dirty: false,
   validationIssues: [],
   activeExecutionId: null,
+  liveExecutionStatus: null,
+  liveNodeStatuses: {},
+  liveEvents: [],
+  sseConnected: false,
 
   loadWorkflow: (wf) =>
     set({
@@ -81,6 +100,10 @@ export const useEditorStore = create<EditorState>((set) => ({
       dirty: false,
       validationIssues: [],
       activeExecutionId: null,
+      liveExecutionStatus: null,
+      liveNodeStatuses: {},
+      liveEvents: [],
+      sseConnected: false,
     }),
 
   resetEditor: () =>
@@ -94,6 +117,10 @@ export const useEditorStore = create<EditorState>((set) => ({
       dirty: false,
       validationIssues: [],
       activeExecutionId: null,
+      liveExecutionStatus: null,
+      liveNodeStatuses: {},
+      liveEvents: [],
+      sseConnected: false,
     }),
 
   setWorkflowMeta: (name, description) =>
@@ -191,4 +218,66 @@ export const useEditorStore = create<EditorState>((set) => ({
 
   setActiveExecutionId: (executionId) =>
     set({ activeExecutionId: executionId }),
+
+  clearLiveExecution: () =>
+    set({
+      liveExecutionStatus: null,
+      liveNodeStatuses: {},
+      liveEvents: [],
+      sseConnected: false,
+    }),
+
+  setSseConnected: (connected) => set({ sseConnected: connected }),
+
+  applyExecutionEvent: (event) =>
+    set((state) => {
+      // Deduplicate in case an EventSource reconnect replays previously received events.
+      if (state.liveEvents.some((e) => e.event_seq === event.event_seq)) {
+        return state;
+      }
+
+      const nextNodeStatuses = { ...state.liveNodeStatuses };
+      let nextExecStatus = state.liveExecutionStatus;
+
+      switch (event.event_type) {
+        case "execution_started":
+          nextExecStatus = "running";
+          for (const node of state.nodes) {
+            if (!nextNodeStatuses[node.id]) {
+              nextNodeStatuses[node.id] = "pending";
+            }
+          }
+          break;
+        case "node_started":
+          if (event.node_id) nextNodeStatuses[event.node_id] = "running";
+          break;
+        case "node_completed":
+          if (event.node_id) nextNodeStatuses[event.node_id] = "completed";
+          break;
+        case "node_skipped":
+          if (event.node_id) nextNodeStatuses[event.node_id] = "skipped";
+          break;
+        case "node_failed":
+          if (event.node_id) nextNodeStatuses[event.node_id] = "failed";
+          break;
+        case "node_cancelled":
+          if (event.node_id) nextNodeStatuses[event.node_id] = "cancelled";
+          break;
+        case "execution_completed":
+          nextExecStatus = "completed";
+          break;
+        case "execution_failed":
+          nextExecStatus = "failed";
+          break;
+        case "execution_cancelled":
+          nextExecStatus = "cancelled";
+          break;
+      }
+
+      return {
+        liveExecutionStatus: nextExecStatus,
+        liveNodeStatuses: nextNodeStatuses,
+        liveEvents: [...state.liveEvents, event],
+      };
+    }),
 }));

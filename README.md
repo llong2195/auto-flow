@@ -4,7 +4,7 @@
 
 Dự án được xây dựng với mục tiêu kép: tạo ra một sản phẩm thực tế chạy trên một tiến trình duy nhất (**Modular Monolith**) bằng **Rust** (Backend) + **React** (Frontend), đồng thời đóng vai trò một codebase mẫu rõ ràng, chuẩn Rust idiomatic để người dùng đọc, phân tích và học Rust từ thực tế.
 
-> **Trạng thái hiện tại**: Đã hoàn thành Backend REST & SQLite (**Milestones 01–04**) và Frontend React Workflow Editor (**Milestone 05**). Chỉ còn **Milestone 06** (SSE realtime streaming & E2E finalization). Xem chi tiết tiến độ thực tế tại [PROJECT-STATUS.md](file:///home/llong2195/Desktop/dev/auto-flow/PROJECT-STATUS.md).
+> **Trạng thái hiện tại**: Đã hoàn thành toàn bộ **MVP (Milestones 01–06)** — Rust Workspace 4 crates (`autoflow-core`, `autoflow-nodes`, `autoflow-storage`, `autoflow-server`) và React Workflow Editor (`frontend/`) với SSE realtime streaming. Xem chi tiết tại [PROJECT-STATUS.md](file:///home/llong2195/Desktop/dev/auto-flow/PROJECT-STATUS.md).
 
 ---
 
@@ -18,7 +18,7 @@ Dự án được xây dựng với mục tiêu kép: tạo ra một sản phẩ
 
 ## Phạm vi tính năng MVP
 
-Các tính năng được thiết kế cho phiên bản MVP (chưa triển khai thành code):
+Các tính năng đã được triển khai và kiểm thử cho phiên bản MVP:
 
 - Quản lý Workflow (Tạo, Xem danh sách, Xem chi tiết, Cập nhật, Xóa).
 - Thiết kế Workflow bằng giao diện kéo thả trên canvas (React Flow).
@@ -120,33 +120,33 @@ auto-flow/
         └── ADR-005-EVENT-TRANSPORT.md
 ```
 
-*(Các thư mục `crates/`, `frontend/`, `Cargo.toml` sẽ được khởi tạo dần từ Milestone 01 trở đi.)*
+*(Kèm theo [Cargo.toml](file:///home/llong2195/Desktop/dev/auto-flow/Cargo.toml), thư mục `crates/` chứa 4 crates Rust và thư mục `frontend/` chứa ứng dụng React/TypeScript.)*
 
 ---
 
-## Hướng dẫn cài đặt và chạy (Khi đã có source code)
+## Hướng dẫn cài đặt và chạy
 
-> **Lưu ý**: Hiện tại source code chưa được triển khai. Các lệnh dưới đây là quy trình chuẩn dự kiến sau khi hoàn thành các Milestone triển khai.
-
-### Yêu cầu môi trường (Dự kiến)
+### Yêu cầu môi trường
 - Rust toolchain bản `stable` (cùng `cargo`, `rustfmt`, `clippy`).
 - Node.js (LTS) và `npm` (cho `frontend/`).
 
-### Chạy Backend (Từ Milestone 04 trở đi)
+### 1. Chạy Backend (Rust)
 ```bash
-# Kiểm tra và chạy tests toàn workspace
+# Kiểm tra và chạy toàn bộ 52 tests trên workspace
 cargo test --workspace
 
-# Chạy HTTP & SSE server (sử dụng SQLite file cục bộ)
+# Chạy HTTP & SSE server (tự động tạo autoflow.db và chạy migrations)
 DATABASE_URL="sqlite://autoflow.db?mode=rwc" cargo run -p autoflow-server
 ```
 
-### Chạy Frontend (Từ Milestone 05 trở đi)
+### 2. Chạy Frontend (React + Vite)
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
+
+Mở trình duyệt tại `http://localhost:5173` (Vite tự động proxy toàn bộ `/api/*` tới `http://127.0.0.1:3000`).
 
 ---
 

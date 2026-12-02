@@ -6,9 +6,9 @@
 
 ## 1. Tổng quan trạng thái
 
-- **Giai đoạn hiện tại**: Đang triển khai MVP theo từng Milestone.
-- **Milestone triển khai hiện tại**: Đã hoàn thành **Milestone 05** (chuẩn bị bước vào Milestone 06 cuối cùng).
-- **Trạng thái tổng thể**: `IN_PROGRESS` (đã hoàn thành Giai đoạn 0 và Milestones 01–05; còn lại Milestone 06).
+- **Giai đoạn hiện tại**: Hoàn thành toàn bộ MVP (Milestones 01–06).
+- **Milestone triển khai hiện tại**: Đã hoàn thành **Milestone 06** (Realtime Integration và Finalization).
+- **Trạng thái tổng thể**: `COMPLETED` (toàn bộ 6 Milestones MVP đã triển khai và kiểm thử thành công).
 
 ### Quy ước trạng thái
 - `NOT_STARTED`: Chưa bắt đầu thực hiện.
@@ -28,7 +28,7 @@
 | **Milestone 03** | DAG Execution Engine | `COMPLETED` | Đã triển khai `ExecutionEngine` (`JoinSet`, rẽ nhánh + `Skipped` cascade, Fail-Fast, `CancellationToken`, `mpsc` events) với 6 integration tests (`engine_tests.rs`) và 39/39 tests toàn workspace pass. |
 | **Milestone 04** | REST API và SQLite Persistence | `COMPLETED` | Đã triển khai SQLite schema/repositories (`autoflow-storage`), `AppState`, runner & REST API (`autoflow-server`) với 47/47 tests toàn workspace pass + smoke test thực tế qua `curl` & restart. |
 | **Milestone 05** | React Workflow Editor | `COMPLETED` | Đã triển khai `frontend/` (React, TypeScript, Vite, `@xyflow/react`, Zustand, TanStack Query); `npm run build` pass 0 lỗi và kiểm thử Vite `/api` proxy tới `autoflow-server` thành công. |
-| **Milestone 06** | Realtime Integration và Finalization | `NOT_STARTED` | Phụ thuộc Milestone 03, 04, 05. |
+| **Milestone 06** | Realtime Integration và Finalization | `COMPLETED` | Đã triển khai SSE endpoint (`GET /api/executions/{id}/events` với subscribe-before-replay + deduplication), hook `EventSource` & live UI trên `CustomNode` / `ExecutionPanel`, 52/52 Rust tests + `npm run build` + live SSE proxy smoke test pass. |
 
 ---
 
@@ -43,12 +43,13 @@
 - **Milestone 03**: Triển khai `ExecutionEngine` & `ExecutionSummary` trong `autoflow-core::engine` (chạy song song các nhánh sẵn sàng qua `JoinSet`, rẽ nhánh `condition` + lan truyền `Skipped`, Fail-Fast bằng `child_token()`, `CancellationToken`, phát `ExecutionEvent` có `event_seq` tăng dần qua `mpsc`) cùng 6 integration tests (`engine_tests.rs`, tổng 39 tests pass toàn workspace).
 - **Milestone 04**: Triển khai `autoflow-storage` (SQLite migration `0001_initial_schema.sql`, `SqliteStorage` với WAL + `foreign_keys(true)`, `WorkflowRepository`, `ExecutionRepository` kèm `cleanup_stale_executions`) và `autoflow-server` (`AppState`, `ApiError`, background `runner`, Axum REST API cho toàn bộ endpoints trừ SSE) với 8 integration tests mới (`storage_tests.rs` + `api_tests.rs`, tổng 47 tests pass toàn workspace).
 - **Milestone 05**: Khởi tạo ứng dụng React + TypeScript + Vite trong `frontend/`, ánh xạ DTO tại `types/autoflow.ts` + `utils/flowAdapter.ts`, REST client + TanStack Query hooks, Zustand `editorStore`, và các UI components (`WorkflowSidebar`, `NodePalette`, `CustomNode`, `WorkflowCanvas`, `NodeInspector`, `ExecutionPanel`).
+- **Milestone 06**: Triển khai SSE endpoint (`crates/autoflow-server/src/routes/events.rs`) với cơ chế subscribe-before-replay, `futures_util::stream::unfold`, `RecvError::Lagged`/`Closed` recovery và auto-close tại terminal event; tích hợp `useExecutionEvents` (`EventSource`), live node badges và live event timeline trên `frontend/`; bổ sung 5 SSE & 5-node E2E tests (`sse_tests.rs`, tổng 52 tests pass toàn workspace).
 
 ### Đang thực hiện
-- Chưa có (đang chờ yêu cầu triển khai Milestone 06).
+- Không còn hạng mục đang dở dang trong phạm vi MVP.
 
 ### Công việc tiếp theo
-1. Triển khai **Milestone 06**: Endpoint SSE (`GET /api/executions/{id}/events`) trong `autoflow-server` (DB replay + `broadcast` + deduplication), hook `EventSource` cập nhật trạng thái từng Node trực tiếp trên React Flow canvas, kiểm thử E2E và hoàn thiện tài liệu.
+- Dự án đã hoàn thành toàn bộ phạm vi MVP (6/6 Milestones). Các mở rộng ngoài MVP (nếu cần sau này) như Cron/Webhook triggers, Authentication hoặc Node mới có thể xây dựng trực tiếp trên kiến trúc Modular Monolith hiện có.
 
 ---
 
@@ -100,7 +101,10 @@
   - Axum `Router`, Generic extractors (`State`, `Path`, `Query`, `Json`, `Bytes`) và `IntoResponse` ([routes/mod.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/routes/mod.rs), [error.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/error.rs))
   - `std::sync::Mutex` (không giữ guard qua `.await`), `tokio::spawn` background tasks & `broadcast::Sender` hub ([state.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/state.rs), [runner.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/runner.rs))
   - `#[tokio::main]` và `anyhow::Result` tại Composition Root ([main.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/main.rs))
-- **Dự kiến xuất hiện ở Milestone 06**: `axum::response::Sse`, `broadcast::Receiver` + DB replay deduplication (Milestone 05 tập trung vào Frontend React/TypeScript).
+- **Đã triển khai (Milestone 06)**:
+  - `axum::response::sse::{Sse, Event, KeepAlive}` & `std::convert::Infallible` ([events.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/routes/events.rs))
+  - `futures_util::stream::unfold` async stream & `broadcast::Receiver` (`RecvError::Lagged` / `RecvError::Closed` catch-up) ([events.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/routes/events.rs), [state.rs](file:///home/llong2195/Desktop/dev/auto-flow/crates/autoflow-server/src/state.rs))
+- **Tổng kết**: Toàn bộ 17 nhóm khái niệm Rust cốt lõi trong [RUST-CONCEPTS.md](file:///home/llong2195/Desktop/dev/auto-flow/docs/learning/RUST-CONCEPTS.md) đều đã xuất hiện và được liên kết tới code thực tế.
 
 ---
 
@@ -114,3 +118,4 @@
 | 2026-12-02 | Milestone 03 | Hoàn thành `ExecutionEngine` trong `autoflow-core` với 6 integration tests (`engine_tests.rs`, 39/39 tests toàn workspace pass). |
 | 2026-12-02 | Milestone 04 | Hoàn thành SQLite Persistence (`autoflow-storage`) và REST API + Runner (`autoflow-server`), 47/47 tests pass. |
 | 2026-12-02 | Milestone 05 | Hoàn thành React Workflow Editor trong `frontend/` (`tsc -b && vite build` pass 0 lỗi, verified dev proxy tới `autoflow-server`). |
+| 2026-12-02 | Milestone 06 | Hoàn thành SSE Realtime Integration & Finalization (52/52 Rust tests + Frontend build + live SSE E2E pass), MVP `COMPLETED`. |
