@@ -1,0 +1,20 @@
+# CHANGELOG.md
+
+Tất cả các thay đổi quan trọng của dự án **AutoFlow** sẽ được ghi nhận tại đây. Cấu trúc tài liệu tham khảo theo chuẩn [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+> **Lưu ý**: Chỉ ghi nhận những phần việc đã thực sự được tạo hoặc hoàn thành trong repository. Các tính năng thuộc kế hoạch tương lai được theo dõi tại [ROADMAP.md](file:///home/llong2195/Desktop/dev/auto-flow/docs/plans/ROADMAP.md).
+
+---
+
+## [Unreleased]
+
+### Added
+- Khởi tạo bộ tài liệu nền tảng và quy chuẩn phát triển cho AutoFlow:
+  - Quy tắc làm việc cho AI tại [AGENTS.md](file:///home/llong2195/Desktop/dev/auto-flow/AGENTS.md).
+  - Tài liệu tổng quan [README.md](file:///home/llong2195/Desktop/dev/auto-flow/README.md) và theo dõi trạng thái [PROJECT-STATUS.md](file:///home/llong2195/Desktop/dev/auto-flow/PROJECT-STATUS.md).
+  - Bộ tài liệu thiết kế kiến trúc trong `docs/architecture/` (`SYSTEM-DESIGN.md`, `WORKFLOW-ENGINE.md`, `NODE-SYSTEM.md`, `EXECUTION-LIFECYCLE.md`, `DATA-MODEL.md`, `API-SPEC.md`).
+  - Bộ tài liệu học Rust theo codebase thực tế trong `docs/learning/` (`RUST-CONCEPTS.md`, `CODE-WALKTHROUGH.md`, `GLOSSARY.md`).
+  - Bộ 5 Architecture Decision Records trong `docs/decisions/` (`ADR-001` đến `ADR-005`).
+  - Lộ trình 6 Milestones triển khai trong `docs/plans/` (`ROADMAP.md` và `MILESTONE-01.md` đến `MILESTONE-06.md`).
+
+*(Chưa có phiên bản phát hành hoặc source code nào được triển khai ở giai đoạn này.)*
